@@ -1,5 +1,6 @@
 package com.example.profedex.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -13,10 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,7 +33,7 @@ import com.example.profedex.ui.components.ReviewCard
 import com.example.profedex.viewmodel.IAViewModel
 import com.example.profedex.viewmodel.ProfesorViewModelFB
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProfesorProfileScreen(
     professor: ProfesorFB,
@@ -50,7 +48,6 @@ fun ProfesorProfileScreen(
     val resumen by iaViewModel.resumen.collectAsState()
     val resumenCargando by iaViewModel.resumenCargando.collectAsState()
 
-    // Limpia el resumen al salir/cambiar de profesor
     DisposableEffect(professor.idDoc) {
         onDispose { iaViewModel.limpiarResumen() }
     }
@@ -63,10 +60,18 @@ fun ProfesorProfileScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        "Perfil del Profesor",
-                        style = typography.titleLarge.copy(fontSize = 18.sp, color = colorScheme.primary)
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(id = R.drawable.logo_profedex),
+                            contentDescription = null,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            "Perfil del Profesor",
+                            style = typography.titleLarge.copy(fontSize = 18.sp, color = colorScheme.primary)
+                        )
+                    }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
@@ -93,17 +98,17 @@ fun ProfesorProfileScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
+                        .padding(horizontal = 16.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.width(150.dp)
+                            modifier = Modifier.weight(1f)
                         ) {
                             AsyncImage(
                                 model = obtenerPokemonUrl(professor.avatarUrl, professor.idDoc),
@@ -111,7 +116,7 @@ fun ProfesorProfileScreen(
                                 placeholder = painterResource(id = R.drawable.profe_placeholder),
                                 error = painterResource(id = R.drawable.profe_placeholder),
                                 modifier = Modifier
-                                    .size(120.dp)
+                                    .size(110.dp)
                                     .clip(CircleShape)
                                     .background(colorScheme.surfaceVariant.copy(alpha = 0.6f))
                                     .border(3.dp, colorScheme.outline.copy(alpha = 0.2f), CircleShape),
@@ -120,7 +125,7 @@ fun ProfesorProfileScreen(
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = professor.name,
-                                style = typography.titleLarge.copy(fontSize = 18.sp),
+                                style = typography.titleLarge.copy(fontSize = 17.sp),
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center,
                                 color = colorScheme.onSurface,
@@ -134,9 +139,10 @@ fun ProfesorProfileScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.width(24.dp))
-
-                        Column(horizontalAlignment = Alignment.Start) {
+                        Column(
+                            horizontalAlignment = Alignment.Start,
+                            modifier = Modifier.wrapContentWidth()
+                        ) {
                             RatingDisplay(
                                 label = "PUNTUACIÓN",
                                 value = "%.1f".format(professor.averageRating),
@@ -151,13 +157,14 @@ fun ProfesorProfileScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                    Row(
+                    FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.Center
+                        horizontalArrangement = Arrangement.Center,
+                        maxItemsInEachRow = 3
                     ) {
                         professor.tags.forEach { tag ->
                             SuggestionChip(
@@ -254,7 +261,6 @@ fun ProfesorProfileScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // ── BOTÓN RESUMEN CON IA ─────────────────────────
                     if (comentarios.isNotEmpty()) {
                         OutlinedButton(
                             onClick = { iaViewModel.resumirReseñas(comentarios) },
@@ -353,11 +359,12 @@ fun ProfesorProfileScreen(
 
 @Composable
 fun RatingDisplay(label: String, value: String, color: Color) {
+    val colorScheme = MaterialTheme.colorScheme
     Column {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 10.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = colorScheme.onSurfaceVariant
         )
         Text(
             text = value,
