@@ -22,7 +22,7 @@ data class ResultadoModeracion(
 
 /**
  * ViewModel para las funciones de IA con Gemini vía Firebase AI Logic.
- * - Resumen de reseñas
+ * (El resumen de reseñas ya no usa Gemini: ahora lo hace MSVViewModel, sin internet.)
  * - Chat de recomendación de profesores
  * - Moderación de comentarios (groserías, apodos, ataques)
  */
@@ -31,57 +31,12 @@ class IAViewModel : ViewModel() {
     private val modelo = Firebase.ai(backend = GenerativeBackend.googleAI())
         .generativeModel("gemini-2.5-flash")
 
-    // ─── ESTADO: RESUMEN DE RESEÑAS ────────────────────────────────
-    private val _resumen = MutableStateFlow<String?>(null)
-    val resumen: StateFlow<String?> = _resumen.asStateFlow()
-
-    private val _resumenCargando = MutableStateFlow(false)
-    val resumenCargando: StateFlow<Boolean> = _resumenCargando.asStateFlow()
-
     // ─── ESTADO: CHAT ──────────────────────────────────────────────
     private val _respuestaChat = MutableStateFlow<String?>(null)
     val respuestaChat: StateFlow<String?> = _respuestaChat.asStateFlow()
 
     private val _chatCargando = MutableStateFlow(false)
     val chatCargando: StateFlow<Boolean> = _chatCargando.asStateFlow()
-
-    // ─── 1. RESUMEN DE RESEÑAS ─────────────────────────────────────
-    fun resumirReseñas(comentarios: List<String>) {
-        if (comentarios.isEmpty()) {
-            _resumen.value = "Aún no hay reseñas para resumir."
-            return
-        }
-        viewModelScope.launch {
-            _resumenCargando.value = true
-            try {
-                val prompt = """
-                    Eres un asistente que resume reseñas de profesores universitarios.
-                    Lee los siguientes comentarios de alumnos y genera un resumen breve
-                    en español con dos secciones:
-
-                    ✅ Pros: 2-3 puntos positivos más mencionados.
-                    ⚠️ Contras: 2-3 puntos negativos más mencionados.
-
-                    Sé objetivo, conciso y NO inventes información que no esté en los comentarios.
-                    Máximo 120 palabras en total.
-
-                    Comentarios:
-                    ${comentarios.mapIndexed { i, c -> "${i + 1}. $c" }.joinToString("\n")}
-                """.trimIndent()
-
-                val respuesta = modelo.generateContent(prompt)
-                _resumen.value = respuesta.text?.trim() ?: "No se pudo generar el resumen."
-            } catch (e: Exception) {
-                _resumen.value = "Error al generar resumen: ${e.message}"
-            } finally {
-                _resumenCargando.value = false
-            }
-        }
-    }
-
-    fun limpiarResumen() {
-        _resumen.value = null
-    }
 
     // ─── 2. CHAT DE RECOMENDACIÓN ──────────────────────────────────
     fun chatRecomendacion(pregunta: String, profesores: List<ProfesorFB>) {

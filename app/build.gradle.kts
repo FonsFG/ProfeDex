@@ -66,6 +66,8 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3") // Para probar Flow/Coroutines
     implementation(kotlin("test"))
     testImplementation("androidx.arch.core:core-testing:2.2.0")
+    // org.json real para pruebas unitarias del clasificador MSV (en el teléfono ya viene con Android)
+    testImplementation("org.json:json:20240303")
 
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

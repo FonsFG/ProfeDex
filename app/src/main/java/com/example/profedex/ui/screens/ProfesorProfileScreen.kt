@@ -30,7 +30,7 @@ import com.example.profedex.R
 import com.example.profedex.data.model.ProfesorFB
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.profedex.ui.components.ReviewCard
-import com.example.profedex.viewmodel.IAViewModel
+import com.example.profedex.viewmodel.MSVViewModel
 import com.example.profedex.viewmodel.ProfesorViewModelFB
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -40,16 +40,16 @@ fun ProfesorProfileScreen(
     viewModel: ProfesorViewModelFB,
     onBackClick: () -> Unit,
     onEvaluarClick: () -> Unit,
-    iaViewModel: IAViewModel = viewModel()
+    msvViewModel: MSVViewModel = viewModel()
 ) {
     val comentarios = professor.listaComment
     val ratings = professor.listaRating
 
-    val resumen by iaViewModel.resumen.collectAsState()
-    val resumenCargando by iaViewModel.resumenCargando.collectAsState()
+    val resumen by msvViewModel.resumen.collectAsState()
+    val resumenCargando by msvViewModel.resumenCargando.collectAsState()
 
     DisposableEffect(professor.idDoc) {
-        onDispose { iaViewModel.limpiarResumen() }
+        onDispose { msvViewModel.limpiarResumen() }
     }
 
     val typography = MaterialTheme.typography
@@ -263,7 +263,7 @@ fun ProfesorProfileScreen(
 
                     if (comentarios.isNotEmpty()) {
                         OutlinedButton(
-                            onClick = { iaViewModel.resumirReseñas(comentarios) },
+                            onClick = { msvViewModel.resumirReseñas(comentarios) },
                             enabled = !resumenCargando,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
@@ -287,7 +287,7 @@ fun ProfesorProfileScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (resumen == null) "RESUMIR RESEÑAS CON IA" else "REGENERAR RESUMEN",
+                                    text = if (resumen == null) "RESUMIR RESEÑAS" else "REGENERAR RESUMEN",
                                     style = typography.titleLarge.copy(fontSize = 13.sp)
                                 )
                             }
@@ -313,7 +313,7 @@ fun ProfesorProfileScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "RESUMEN GENERADO POR IA",
+                                        text = "RESUMEN POR CATEGORÍA (MSV)",
                                         style = typography.titleLarge.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
                                         color = colorScheme.onSecondaryContainer
                                     )
