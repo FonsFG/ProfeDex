@@ -313,7 +313,7 @@ fun ProfesorProfileScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "RESUMEN POR CATEGORÍA (MSV)",
+                                        text = "RESUMEN POR CATEGORÍA (lo de MVS)",
                                         style = typography.titleLarge.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
                                         color = colorScheme.onSecondaryContainer
                                     )

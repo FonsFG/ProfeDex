@@ -258,17 +258,13 @@ class ResumidorMSV(
         val principal = categorias.first()
 
         return buildString {
-            append("Los alumnos hablan sobre todo de «${principal.categoria}» ")
+            append("Los alumnos hablan sobre todo de ${principal.categoria} ")
             append("(${principal.comentarios.size} de $total reseñas).")
             for (c in categorias) {
                 append("\n\n• ${c.categoria} — ${c.comentarios.size} ")
                 append(if (c.comentarios.size == 1) "reseña" else "reseñas")
                 // Primero, el comentario más representativo de la categoría.
-                append("\n   «${recortar(c.masRepresentativo.texto.trim())}»")
-                if (c.palabras.isNotEmpty()) {
-                    append("\n   Palabras clave: ")
-                    append(c.palabras.joinToString(", ") { it.texto })
-                }
+                append("\n   -${recortar(c.masRepresentativo.texto.trim())}-")
             }
         }
     }
