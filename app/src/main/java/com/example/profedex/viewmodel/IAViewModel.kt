@@ -1,5 +1,13 @@
 package com.example.profedex.viewmodel
 
+/**
+ * ─── IA DE FIREBASE DESHABILITADA ───
+ * El resumen de reseñas ahora lo hace MSVViewModel (MSV local, sin internet).
+ * Aquí quedaban el chat de recomendación y la moderación con Gemini.
+ * Para reactivarla: quitar este comentario y descomentar
+ * implementation(libs.firebase.ai) en app/build.gradle.kts (y en gradle/libs.versions.toml).
+ *
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.profedex.data.model.ProfesorFB
@@ -124,3 +132,4 @@ class IAViewModel : ViewModel() {
         }
     }
 }
+ */

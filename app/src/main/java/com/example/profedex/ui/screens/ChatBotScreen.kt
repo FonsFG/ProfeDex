@@ -1,5 +1,13 @@
 package com.example.profedex.ui.screens
 
+/**
+ * ─── IA DE FIREBASE DESHABILITADA ───
+ * Pantalla del asistente/chat con Gemini. También se quitó su ruta en InicioApp.kt
+ * y el botón flotante en InicioScreen.kt.
+ * Para reactivarla: quitar este comentario y descomentar
+ * implementation(libs.firebase.ai) en app/build.gradle.kts (y en gradle/libs.versions.toml).
+ *
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -237,3 +245,4 @@ private fun BurbujaIA(texto: String) {
         }
     }
 }
+ */

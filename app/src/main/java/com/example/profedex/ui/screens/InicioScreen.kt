@@ -8,7 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
+/** import androidx.compose.material.icons.filled.AutoAwesome  (IA DE FIREBASE DESHABILITADA) */
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,7 +33,7 @@ import com.example.profedex.viewmodel.InicioViewModel
 fun InicioScreen(
     onProfesorClick: (ProfesorFB) -> Unit = {},
     onSearchClick: () -> Unit = {},
-    onChatClick: () -> Unit = {},
+    /** onChatClick: () -> Unit = {},  (IA DE FIREBASE DESHABILITADA) */
     viewModel: InicioViewModel = viewModel()
 ) {
     val profesoresRecomendados by viewModel.profesoresRecomendados.collectAsStateWithLifecycle()
@@ -184,6 +184,7 @@ fun InicioScreen(
             Spacer(modifier = Modifier.height(32.dp))
         }
 
+        /** (IA DE FIREBASE DESHABILITADA)
         // ── FAB CHATBOT IA ──────────────────────────────
         FloatingActionButton(
             onClick = onChatClick,
@@ -198,6 +199,7 @@ fun InicioScreen(
                 contentDescription = "Asistente IA"
             )
         }
+        */
     }
 }
 

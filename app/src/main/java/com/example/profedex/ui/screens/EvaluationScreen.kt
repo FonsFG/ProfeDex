@@ -28,7 +28,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.profedex.R
 import com.example.profedex.data.model.ProfesorFB
-import com.example.profedex.viewmodel.IAViewModel
+/** import com.example.profedex.viewmodel.IAViewModel  (IA DE FIREBASE DESHABILITADA) */
 import com.example.profedex.viewmodel.ProfesorViewModelFB
 import kotlinx.coroutines.launch
 
@@ -38,7 +38,7 @@ fun EvaluarProfesorScreen(
     professor: ProfesorFB,
     onBackClick: () -> Unit = {},
     viewModel: ProfesorViewModelFB = viewModel(),
-    iaViewModel: IAViewModel = viewModel()
+    /** iaViewModel: IAViewModel = viewModel()  (IA DE FIREBASE DESHABILITADA) */
 ) {
     var puntuacionRating by remember { mutableIntStateOf(5) }
     var dificultadRating by remember { mutableIntStateOf(3) }
@@ -184,8 +184,12 @@ fun EvaluarProfesorScreen(
                         Toast.makeText(context, "Por favor deja un comentario", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
-                    // Moderación con IA antes de publicar
                     scope.launch {
+                        /**
+                         * ─── MODERACIÓN CON IA DE FIREBASE DESHABILITADA ───
+                         * Gemini revisaba groserías y ataques antes de publicar; ahora se publica directo.
+                         *
+                        // Moderación con IA antes de publicar
                         moderando = true
                         val resultado = iaViewModel.moderarComentario(nuevoComentario, professor.name)
                         moderando = false
@@ -198,6 +202,7 @@ fun EvaluarProfesorScreen(
                             ).show()
                             return@launch
                         }
+                        */
 
                         val nuevaListaRating = professor.listaRating.toMutableList().apply { add(puntuacionRating) }
                         val nuevaListaDifficulty = professor.listaDifficulty.toMutableList().apply { add(dificultadRating) }
