@@ -3,18 +3,26 @@ package com.example.profedex.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 /** import androidx.compose.material.icons.filled.AutoAwesome  (IA DE FIREBASE DESHABILITADA) */
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Handshake
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -28,16 +36,26 @@ import com.example.profedex.R
 import com.example.profedex.data.model.ProfesorFB
 import com.example.profedex.ui.components.ProfeDexHeader
 import com.example.profedex.viewmodel.InicioViewModel
+import com.example.profedex.viewmodel.MSVViewModel
 
 @Composable
 fun InicioScreen(
     onProfesorClick: (ProfesorFB) -> Unit = {},
     onSearchClick: () -> Unit = {},
     /** onChatClick: () -> Unit = {},  (IA DE FIREBASE DESHABILITADA) */
-    viewModel: InicioViewModel = viewModel()
+    viewModel: InicioViewModel = viewModel(),
+    msvViewModel: MSVViewModel = viewModel()
 ) {
     val profesoresRecomendados by viewModel.profesoresRecomendados.collectAsStateWithLifecycle()
     val profesoresPesados by viewModel.profesoresPesados.collectAsStateWithLifecycle()
+    val todosLosProfesores by viewModel.todosLosProfesores.collectAsStateWithLifecycle()
+    val rankingMSV by msvViewModel.rankingCategorias.collectAsStateWithLifecycle()
+
+    // Cada vez que Firestore manda una lista nueva de profesores, el MSV vuelve a
+    // clasificar sus comentarios. LaunchedEffect solo se repite si la lista cambia.
+    LaunchedEffect(todosLosProfesores) {
+        msvViewModel.calcularRanking(todosLosProfesores)
+    }
     
     var categoriaSeleccionada by remember { mutableStateOf<String?>(null) }
     
@@ -144,6 +162,38 @@ fun InicioScreen(
                 )
             }
 
+            // ── CATEGORÍAS DEL MSV ───────────────────────────────────
+            // Una tarjeta por cada categoría que conoce el modelo (salen del JSON).
+            // Se desliza hacia los lados porque son 5 y no caben en la pantalla.
+            if (rankingMSV.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(24.dp))
+                SectionHeader("¿QUÉ DICEN LOS ALUMNOS?", colorScheme.secondary)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    rankingMSV.forEach { categoria ->
+                        val clave = CLAVE_MSV + categoria.categoria
+                        val info = infoCategoriaMSV(categoria.categoria)
+                        TarjetaCategoria(
+                            modifier = Modifier.width(150.dp),
+                            iconoVector = info.icono,
+                            titulo = categoria.categoria.uppercase(),
+                            descripcion = info.descripcion,
+                            textoValor = textoComentarios(categoria.totalComentarios),
+                            colorEtiqueta = colorScheme.secondary,
+                            seleccionada = categoriaSeleccionada == clave,
+                            onClick = {
+                                categoriaSeleccionada = if (categoriaSeleccionada == clave) null else clave
+                            }
+                        )
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
 
             when (categoriaSeleccionada) {
@@ -179,6 +229,27 @@ fun InicioScreen(
                         }
                     }
                 }
+                null -> Unit
+                else -> {
+                    // Categoría del MSV: los profesores con más comentarios en ella.
+                    val nombre = categoriaSeleccionada.orEmpty().removePrefix(CLAVE_MSV)
+                    val categoria = rankingMSV.firstOrNull { it.categoria == nombre }
+                    SectionHeader("LISTADO: ${nombre.uppercase()}", colorScheme.secondary)
+                    if (categoria == null || categoria.ranking.isEmpty()) {
+                        Text("Aún no hay comentarios en esta categoría", modifier = Modifier.padding(16.dp), color = colorScheme.onSurface)
+                    } else {
+                        categoria.ranking.forEach { item ->
+                            ProfesorCardInicio(
+                                profesor = item.elemento,
+                                colorEtiqueta = colorScheme.secondary,
+                                etiqueta = "de ${textoComentarios(item.total)}",
+                                valor = item.comentarios.toDouble(),
+                                textoValor = item.comentarios.toString(),
+                                onClick = { onProfesorClick(item.elemento) }
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -206,11 +277,13 @@ fun InicioScreen(
 @Composable
 fun TarjetaCategoria(
     modifier: Modifier = Modifier,
-    icono: Int,
+    icono: Int? = null,                 // imagen de res/drawable (las tarjetas de siempre)
+    iconoVector: ImageVector? = null,   // ícono de Material (las tarjetas del MSV)
     titulo: String,
     descripcion: String,
-    valoracion: Double,
-    etiqueta: String,
+    valoracion: Double = 0.0,
+    etiqueta: String = "",
+    textoValor: String? = null,         // si viene, se muestra en lugar de "valoración etiqueta"
     colorEtiqueta: Color,
     seleccionada: Boolean,
     onClick: () -> Unit
@@ -230,11 +303,20 @@ fun TarjetaCategoria(
             modifier = Modifier.padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Image(
-                painter = painterResource(id = icono),
-                contentDescription = null,
-                modifier = Modifier.size(40.dp)
-            )
+            if (iconoVector != null) {
+                Icon(
+                    imageVector = iconoVector,
+                    contentDescription = null,
+                    tint = colorEtiqueta,
+                    modifier = Modifier.size(40.dp)
+                )
+            } else if (icono != null) {
+                Image(
+                    painter = painterResource(id = icono),
+                    contentDescription = null,
+                    modifier = Modifier.size(40.dp)
+                )
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
             Text(
@@ -250,7 +332,7 @@ fun TarjetaCategoria(
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "%.1f %s".format(valoracion, etiqueta),
+                text = textoValor ?: "%.1f %s".format(valoracion, etiqueta),
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colorEtiqueta)
             )
         }
@@ -276,6 +358,7 @@ fun ProfesorCardInicio(
     colorEtiqueta: Color,
     etiqueta: String,
     valor: Double,
+    textoValor: String? = null,   // si viene, se muestra en lugar de "%.1f" (p. ej. un conteo)
     onClick: () -> Unit
 ) {
     val typography = MaterialTheme.typography
@@ -323,7 +406,7 @@ fun ProfesorCardInicio(
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = "%.1f".format(valor),
+                    text = textoValor ?: "%.1f".format(valor),
                     style = typography.titleLarge.copy(fontSize = 18.sp, color = colorEtiqueta)
                 )
                 Text(
@@ -333,6 +416,27 @@ fun ProfesorCardInicio(
             }
         }
     }
+}
+
+/** Prefijo para distinguir las categorías del MSV de "recomendados" y "pesados". */
+private const val CLAVE_MSV = "msv:"
+
+private fun textoComentarios(n: Int) = if (n == 1) "1 comentario" else "$n comentarios"
+
+private data class InfoCategoriaMSV(val icono: ImageVector, val descripcion: String)
+
+/**
+ * Ícono y descripción de cada categoría del MSV. Los nombres deben coincidir EXACTO
+ * con "Categorias" de pesos_palabras.json. Si el modelo se reentrena con otra
+ * categoría, sale con un ícono genérico en vez de fallar.
+ */
+private fun infoCategoriaMSV(categoria: String): InfoCategoriaMSV = when (categoria) {
+    "Dominio de la materia" -> InfoCategoriaMSV(Icons.Filled.School, "Saben a fondo su tema.")
+    "Evaluación y actividades" -> InfoCategoriaMSV(Icons.Filled.Quiz, "Exámenes, tareas y calificación.")
+    "Explicación y claridad" -> InfoCategoriaMSV(Icons.Filled.Lightbulb, "Qué tan claro explican.")
+    "Organización y cumplimiento" -> InfoCategoriaMSV(Icons.Filled.Schedule, "Puntualidad y orden.")
+    "Trato y atención al estudiante" -> InfoCategoriaMSV(Icons.Filled.Handshake, "Cómo tratan a los alumnos.")
+    else -> InfoCategoriaMSV(Icons.Filled.Category, "Según los comentarios.")
 }
 
 fun obtenerPokemonPixelUrl(avatarUrl: String, profesorId: String, limitePokemon: Int = 151): String {

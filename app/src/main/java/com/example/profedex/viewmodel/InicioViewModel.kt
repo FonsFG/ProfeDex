@@ -16,6 +16,10 @@ class InicioViewModel : ViewModel() {
     private val _profesoresPesados = MutableStateFlow<List<ProfesorFB>>(emptyList())
     val profesoresPesados: StateFlow<List<ProfesorFB>> = _profesoresPesados
 
+    // Todos los profesores, sin filtrar: los usa el MSV para armar las categorías de Inicio.
+    private val _todosLosProfesores = MutableStateFlow<List<ProfesorFB>>(emptyList())
+    val todosLosProfesores: StateFlow<List<ProfesorFB>> = _todosLosProfesores
+
     init {
         // En lugar de cargar ejemplos, escuchamos a Firebase
         fetchProfesoresDesdeFirebase()
@@ -37,6 +41,8 @@ class InicioViewModel : ViewModel() {
                         null
                     }
                 } ?: emptyList()
+
+                _todosLosProfesores.value = todosLosProfesores
 
                 // Lógica para separar:
                 // Los recomendados (ej: rating > 4)

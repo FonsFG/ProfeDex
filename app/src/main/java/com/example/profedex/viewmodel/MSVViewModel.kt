@@ -3,7 +3,11 @@ package com.example.profedex.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.profedex.data.model.ProfesorFB
+import com.example.profedex.ia.msv.CategoriaRanking
 import com.example.profedex.ia.msv.ClasificadorMSV
+import com.example.profedex.ia.msv.rankingPorCategoria
+import kotlinx.coroutines.Job
 import com.example.profedex.ia.msv.ModeloMSV
 import com.example.profedex.ia.msv.ResultadoMSV
 import com.example.profedex.ia.msv.ResumenCategoria
@@ -69,6 +73,29 @@ class MSVViewModel(application: Application) : AndroidViewModel(application) {
 
     fun limpiarResumen() {
         _resumen.value = null
+    }
+
+    // ─── ESTADO: CATEGORÍAS DEL MSV EN LA PANTALLA DE INICIO ───────
+    private val _rankingCategorias = MutableStateFlow<List<CategoriaRanking<ProfesorFB>>>(emptyList())
+    /** Una entrada por categoría del MSV, con los profesores que más comentarios tienen en ella. */
+    val rankingCategorias: StateFlow<List<CategoriaRanking<ProfesorFB>>> = _rankingCategorias.asStateFlow()
+
+    private var trabajoRanking: Job? = null
+
+    /**
+     * Clasifica TODOS los comentarios de todos los profesores y actualiza [rankingCategorias].
+     * Se llama cada vez que Firestore manda una lista nueva; si llega otra antes de terminar,
+     * se cancela el cálculo anterior para no mostrar datos viejos.
+     */
+    fun calcularRanking(profesores: List<ProfesorFB>) {
+        trabajoRanking?.cancel()
+        trabajoRanking = viewModelScope.launch {
+            val m = modelo.await()
+            val c = clasificador.await()
+            _rankingCategorias.value = withContext(Dispatchers.Default) {
+                rankingPorCategoria(c, m.categorias, profesores) { it.listaComment }
+            }
+        }
     }
 
     private companion object {
