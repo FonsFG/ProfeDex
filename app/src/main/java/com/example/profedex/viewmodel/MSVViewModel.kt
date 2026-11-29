@@ -103,7 +103,8 @@ class MSVViewModel(application: Application) : AndroidViewModel(application) {
             val m = modelo.await()
             val c = clasificador.await()
             _rankingCategorias.value = withContext(Dispatchers.Default) {
-                rankingPorCategoria(c, m.categorias, profesores) { it.listaComment }
+                // Sin la categoría de groserías: no se muestra como tarjeta en Inicio.
+                rankingPorCategoria(c, m.categorias - com.example.profedex.ia.msv.CATEGORIA_GROSERA, profesores) { it.listaComment }
             }
         }
     }

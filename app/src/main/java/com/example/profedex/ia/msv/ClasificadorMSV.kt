@@ -18,7 +18,11 @@ class ModeloMSV(
     val sesgos: DoubleArray,
     val rangoNgramas: IntRange,
     val palabrasVacias: Set<String>,
-    val pesos: Map<String, DoubleArray>
+    val pesos: Map<String, DoubleArray>,
+    /** "l2" (el JSON trae "12" por un typo): el vector del comentario se divide entre su longitud. */
+    val normaL2: Boolean = false,
+    /** Una categoría se asigna si su puntaje es > umbral. */
+    val umbral: Double = 0.0
 ) {
     init {
         require(categorias.isNotEmpty()) { "El modelo no tiene categorías" }
@@ -54,7 +58,10 @@ class ModeloMSV(
                 val w = jsonPesos.getJSONArray(palabra)
                 pesos[palabra] = DoubleArray(w.length()) { w.getDouble(it) }
             }
-            return ModeloMSV(categorias, sesgos, rango, vacias, pesos)
+            val norma = raiz.optString("Norma", "").lowercase()
+            return ModeloMSV(categorias, sesgos, rango, vacias, pesos,
+                normaL2 = norma == "l2" || norma == "12",
+                umbral = raiz.optDouble("Umbral", 0.0))
         }
     }
 }
@@ -76,7 +83,13 @@ data class ResultadoMSV(
     val puntajes: Map<String, Double>,
     val tokens: List<String>,
     val encaja: Boolean
-)
+) {
+    /** El comentario tiene groserías: se guarda en Firestore pero no se muestra ni se cuenta. */
+    val esGrosero: Boolean get() = CATEGORIA_GROSERA in categorias
+}
+
+/** Nombre de la categoría de groserías tal como viene en el JSON. */
+const val CATEGORIA_GROSERA = "Comentarios groseros"
 
 /**
  * Hace en Kotlin lo mismo que `mejor_modelo.predict(...)` y
@@ -106,9 +119,11 @@ class ClasificadorMSV(private val modelo: ModeloMSV) {
 
         // binary=True: cada palabra cuenta UNA vez aunque se repita ("muy muy muy" = "muy").
         // Por eso usamos distinct(). LinkedHashSet conserva el orden -> suma reproducible.
-        for (rasgo in ngramas(tokens).distinct()) {
-            val w = modelo.pesos[rasgo] ?: continue  // palabra desconocida -> peso 0
-            for (k in puntos.indices) puntos[k] += w[k]  // w·x con x = 1
+        val presentes = ngramas(tokens).distinct().mapNotNull { modelo.pesos[it] }  // desconocida -> se ignora
+        // Norma L2 (binary + l2 de scikit-learn): cada rasgo vale 1/√(rasgos presentes) en vez de 1.
+        val x = if (modelo.normaL2 && presentes.isNotEmpty()) 1.0 / Math.sqrt(presentes.size.toDouble()) else 1.0
+        for (w in presentes) {
+            for (k in puntos.indices) puntos[k] += w[k] * x  // w·x
         }
         return tokens to puntos
     }
@@ -134,7 +149,9 @@ class ClasificadorMSV(private val modelo: ModeloMSV) {
             for (k in 1 until puntos.size) if (puntos[k] > puntos[mejor]) mejor = k
             ResultadoMSV(
                 categoria = cats[mejor],
-                categorias = cats.indices.filter { puntos[it] > 0 }.map { cats[it] }.ifEmpty { listOf(cats[mejor]) },
+                // Si ninguna pasa el umbral, la mejor que NO sea la de groserías (para no marcar por descarte).
+                categorias = cats.indices.filter { puntos[it] > modelo.umbral }.map { cats[it] }
+                    .ifEmpty { listOf(cats[cats.indices.filter { cats[it] != CATEGORIA_GROSERA }.maxBy { puntos[it] }]) },
                 puntajes = cats.indices.associate { cats[it] to puntos[it] },
                 tokens = tokens,
                 encaja = puntos[mejor] >= 0

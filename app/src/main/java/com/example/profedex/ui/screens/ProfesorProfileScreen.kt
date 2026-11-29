@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.filled.Check
+import com.example.profedex.ia.msv.CATEGORIA_GROSERA
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,8 +62,14 @@ fun ProfesorProfileScreen(
     // null = "Todas". Se reinicia al cambiar de profesor.
     var categoriaFiltro by remember(professor.idDoc) { mutableStateOf<String?>(null) }
     // Índices originales de las reseñas visibles (para conservar las estrellas de cada una).
-    val visibles = comentarios.indices.filter { i ->
-        categoriaFiltro == null || categoriaFiltro in categoriasComentario.getOrNull(i).orEmpty()
+    // Groserías: no se muestran. Mientras el MSV no termina de clasificar no se muestra
+    // ninguna, para que un comentario grosero no aparezca ni un instante.
+    val listo = categoriasComentario.size == comentarios.size
+    val limpios = if (!listo) emptyList() else comentarios.indices.filter { i ->
+        CATEGORIA_GROSERA !in categoriasComentario[i]
+    }
+    val visibles = limpios.filter { i ->
+        categoriaFiltro == null || categoriaFiltro in categoriasComentario[i]
     }
 
     val typography = MaterialTheme.typography
@@ -275,7 +282,7 @@ fun ProfesorProfileScreen(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     // Chips: "Todas" + cada categoría con al menos una reseña, de más a menos.
-                    val conteo = categoriasComentario.flatten().groupingBy { it }.eachCount()
+                    val conteo = limpios.flatMap { categoriasComentario[it] }.groupingBy { it }.eachCount()
                         .toList().sortedByDescending { it.second }
                     if (conteo.isNotEmpty()) {
                         Row(
@@ -284,7 +291,7 @@ fun ProfesorProfileScreen(
                                 .horizontalScroll(rememberScrollState())
                                 .padding(bottom = 12.dp)
                         ) {
-                            (listOf<Pair<String?, Int>>(null to comentarios.size) + conteo).forEach { (cat, n) ->
+                            (listOf<Pair<String?, Int>>(null to limpios.size) + conteo).forEach { (cat, n) ->
                                 val activa = categoriaFiltro == cat
                                 AssistChip(
                                     onClick = { categoriaFiltro = if (activa) null else cat },

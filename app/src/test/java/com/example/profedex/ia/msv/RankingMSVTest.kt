@@ -16,7 +16,7 @@ class RankingMSVTest {
     private val eval1 = "Sus exámenes son muy difíciles y deja demasiada tarea."
     private val eval2 = "¡Sus EXÁMENES son muy difíciles! Pero califica justo"
     private val trato1 = "Siempre es amable y atiende dudas en asesorías."
-    private val trato2 = "¡Explica clarísimo! Resuelve todas las dudas 😅"
+    private val trato2 = "Es muy amable, siempre atiende dudas en asesorías."
     private val orga = "Llega tarde y no entrega calificaciones a tiempo."  // Evaluación Y Organización
 
     private data class Profe(val nombre: String, val comentarios: List<String>)
@@ -74,6 +74,15 @@ class RankingMSVTest {
         assertEquals(listOf("Ana" to 2), nombres(r, "Evaluación y actividades"))
         assertEquals(listOf("Ana" to 1), nombres(r, "Organización y cumplimiento"))
         assertEquals(2, r.first { it.categoria == "Evaluación y actividades" }.ranking.first().total)
+    }
+
+    @Test
+    fun groseriasNoCuentanEnElRanking() {
+        val grosero = "El profe es un pinche baboso, no sirve"
+        val r = ranking(listOf(Profe("Ana", listOf(eval1, grosero)), Profe("Beto", listOf(grosero))))
+        assertEquals(listOf("Ana" to 1), nombres(r, "Evaluación y actividades"))
+        assertEquals(1, r.first { it.categoria == "Evaluación y actividades" }.ranking.first().total)
+        assertTrue(r.flatMap { it.ranking }.none { it.elemento.nombre == "Beto" })
     }
 
     @Test

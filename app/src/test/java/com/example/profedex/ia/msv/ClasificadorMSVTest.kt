@@ -30,15 +30,16 @@ class ClasificadorMSVTest {
     fun ejemploDelScriptPython() = caso(
         "El profesor explica los conceptos de manera clara y responde a todas las preguntas de los estudiantes.",
         listOf("profesor", "explica", "conceptos", "clara", "responde", "todas", "preguntas", "estudiantes"),
-        doubleArrayOf(-0.2224357800433865, -0.19642285346637817, -0.19564150672542915, -0.358438118450072, -0.09164670529932599),
-        "Trato y atención al estudiante"
+        doubleArrayOf(-0.9976830132032277, -0.49508658941645245, -0.6623439649247297, 0.7967932762179144, -1.218997344452097, 0.1897362560566797),
+        "Explicación y claridad",
+        listOf("Explicación y claridad", "Trato y atención al estudiante")
     )
 
     @Test
     fun mayusculasAcentosSignosYEmoji() = caso(
         "¡Sus EXÁMENES son muy difíciles! Pero califica justo 😅",
-        listOf("examenes", "dificiles", "califica", "justo"),  // "muy" ahora es stopword
-        doubleArrayOf(-0.21590478004338648, 0.008460146533621826, -0.24083950672542914, -0.05839511845007206, -0.19582570529932597),
+        listOf("examenes", "muy", "dificiles", "califica", "justo"),  // "muy" volvió a no ser stopword
+        doubleArrayOf(-1.1334328972360934, -1.0229538202365809, 1.2328018821780238, -0.8120374690099729, -0.8356124263530078, -0.7795131873748311),
         "Evaluación y actividades"
     )
 
@@ -46,7 +47,7 @@ class ClasificadorMSVTest {
     fun enieSeVuelveN() = caso(
         "Llega tarde y no entrega calificaciones a tiempo; año perdido.",
         listOf("llega", "tarde", "no", "entrega", "calificaciones", "tiempo", "ano", "perdido"),
-        doubleArrayOf(-0.1990197800433865, 0.05985514653362181, -0.13445250672542913, 0.22158188154992794, -0.22645370529932596),
+        doubleArrayOf(-0.7287441650133248, -1.1530736905678491, 0.6881064354656341, -1.148319112143366, 1.8425851673388824, -0.8135984241169484),
         "Organización y cumplimiento",
         listOf("Evaluación y actividades", "Organización y cumplimiento")  // dos categorías con score > 0
     )
@@ -54,8 +55,8 @@ class ClasificadorMSVTest {
     @Test
     fun espaciosUnicodeCortanPalabrasComoEnPython() = caso(
         "Es muy amable, siempre atiende dudas en asesorías.",
-        listOf("amable", "siempre", "atiende", "dudas", "asesorias"),
-        doubleArrayOf(-0.2825327800433865, -0.045248853466378164, -0.3079365067254291, -0.05888611845007206, 0.182532294700674),
+        listOf("muy", "amable", "siempre", "atiende", "dudas", "asesorias"),
+        doubleArrayOf(-1.272490021685604, -0.9585600008851347, -0.6335035446843647, -0.5387193210273211, -0.2604971378932359, 1.3953597696137299),
         "Trato y atención al estudiante"
     )
 
@@ -63,17 +64,28 @@ class ClasificadorMSVTest {
     fun dieresisNumerosYRomanos() = caso(
         "Domina el tema: pingüino, ñandú, cálculo III y álgebra 2",
         listOf("domina", "tema", "pinguino", "nandu", "calculo", "iii", "algebra", "2"),
-        doubleArrayOf(-0.25245278004338645, -0.13843085346637818, -0.008711506725429141, -0.10260611845007206, -0.25169070529932597),
-        "Explicación y claridad"
+        doubleArrayOf(-0.9304597486410612, 1.4098936561972977, -1.0044470311007143, -0.1585904330899388, -0.6286330414069623, -0.891435632540933),
+        "Dominio de la materia"
     )
 
     @Test
     fun comentarioVacioSoloUsaSesgos() = caso(
         "",
         emptyList(),
-        doubleArrayOf(-0.16474278004338647, -0.10002685346637817, -0.20001450672542914, -0.012363118450072055, -0.16423970529932597),
-        "Organización y cumplimiento"
+        doubleArrayOf(-0.359219, -0.572084, -0.431577, -0.555502, -0.509905, -0.495423),
+        // La más alta es la de groserías, pero sin pasar el umbral NO se marca como grosero.
+        CATEGORIA_GROSERA,
+        listOf("Evaluación y actividades")
     )
+
+    @Test
+    fun groseriasSeDetectan() {
+        assertEquals(true, clasificador.clasificar("El profe es un pinche baboso, no sirve").esGrosero)
+        assertEquals(true, clasificador.clasificar("Qué mierda de clase wey").esGrosero)
+        assertEquals(false, clasificador.clasificar("Sus exámenes son muy difíciles y deja demasiada tarea.").esGrosero)
+        assertEquals(false, clasificador.clasificar("").esGrosero)
+        assertEquals(true, modelo.normaL2)
+    }
 
     @Test
     fun palabraRepetidaCuentaUnaVez() {

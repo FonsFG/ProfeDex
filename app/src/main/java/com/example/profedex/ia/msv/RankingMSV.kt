@@ -49,19 +49,21 @@ fun <T> rankingPorCategoria(
     val conteo = categorias.associateWith { mutableListOf<ElementoEnCategoria<T>>() }
 
     for (elemento in elementos) {
-        val comentarios = comentariosDe(elemento).filter { it.isNotBlank() }
-        if (comentarios.isEmpty()) continue
+        // Sin blancos ni groserías (esos se guardan pero no se cuentan).
+        val clasificados = comentariosDe(elemento).filter { it.isNotBlank() }
+            .map { clasificador.clasificar(it) }.filter { !it.esGrosero }
+        if (clasificados.isEmpty()) continue
 
         // 1. Clasificar cada comentario del profesor y contar cuántos van a cada categoría.
         //    Multietiqueta: un comentario cuenta en CADA una de sus categorías.
-        val porCategoria = comentarios
-            .flatMap { clasificador.clasificar(it).categorias }
+        val porCategoria = clasificados
+            .flatMap { it.categorias }
             .groupingBy { it }
             .eachCount()
 
         // 2. Anotar al profesor en cada categoría donde tenga al menos un comentario.
         for ((categoria, n) in porCategoria) {
-            conteo[categoria]?.add(ElementoEnCategoria(elemento, n, comentarios.size))
+            conteo[categoria]?.add(ElementoEnCategoria(elemento, n, clasificados.size))
         }
     }
 

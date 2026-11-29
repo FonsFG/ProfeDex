@@ -191,6 +191,7 @@ class ResumidorMSV(
         // Multietiqueta: el comentario entra en CADA una de sus categorías (score > 0).
         val clasificados = comentarios.filter { it.isNotBlank() }.flatMap { c ->
             val r = clasificador.clasificar(c)
+            if (r.esGrosero) return@flatMap emptyList()   // con groserías: no entra al resumen
             val tokens = NormalizadorMSV.normalizarConFormas(c, modelo.palabrasVacias)
             r.categorias.map { cat ->
                 val k = modelo.categorias.indexOf(cat)
@@ -265,7 +266,7 @@ class ResumidorMSV(
         if (categorias.isEmpty()) return "Aún no hay reseñas para resumir."
 
         // Reseñas reales (una reseña puede contar en varias categorías, así que no se suman).
-        val total = comentarios.count { it.isNotBlank() }
+        val total = comentarios.count { it.isNotBlank() && !clasificador.clasificar(it).esGrosero }
         val principal = categorias.first()
 
         return buildString {

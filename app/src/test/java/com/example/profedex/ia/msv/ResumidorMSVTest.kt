@@ -54,7 +54,7 @@ class ResumidorMSVTest {
     fun pesoMinimoEsElPercentil60DeCadaCategoria() {
         // Valores calculados en Python con el mismo JSON:
         // sorted(pesos > 0)[int(0.6 * (n - 1))] para cada categoría
-        val esperado = doubleArrayOf(0.0389, 0.0320, 0.0378, 0.0354, 0.0353)
+        val esperado = doubleArrayOf(0.5103, 0.2612, 0.1731, 0.2055, 0.1931, 0.2100)
         org.junit.Assert.assertArrayEquals(esperado, resumidor.pesoMinimo, 0.00005)
         // Sin filtro, el mínimo es el peso positivo más pequeño: no se descarta ninguno.
         val sinFiltro = ResumidorMSV(modelo, percentilMinimo = 0.0)
@@ -79,11 +79,11 @@ class ResumidorMSVTest {
         // Calculado en Python: palabras por debajo / encima del percentil 60 de cada categoría.
         fun palabras(cat: String) = conFiltro.first { it.categoria == cat }.palabras.map { it.texto }
         val trato = palabras("Trato y atención al estudiante")
-        assertTrue("explica" !in trato && "dudas" in trato && "asesorías" in trato)
-        val organizacion = palabras("Organización y cumplimiento")
-        assertTrue("entrega" !in organizacion && "tiempo" in organizacion)
+        assertTrue("dudas" in trato && "asesorías" in trato)
+        val dominio = palabras("Dominio de la materia")
+        assertTrue("nota sabe" !in dominio && "sabe" in dominio)
         val evaluacion = palabras("Evaluación y actividades")
-        assertTrue("llega" !in evaluacion && "exámenes" in evaluacion)
+        assertTrue("difíciles" !in evaluacion && "exámenes" in evaluacion)
     }
 
     @Test
@@ -132,13 +132,13 @@ class ResumidorMSVTest {
         // Calculado en Python: (decision_function de su categoría − b) / sqrt(len(normalizar_comentario(c)))
         data class Esperado(val categoria: String, val n: Int, val sinSesgo: Double, val rep: Double)
         val esperados = listOf(
-            Esperado("Organización y cumplimiento", 6, 0.15913300000000002, 0.06496577520638593),
-            Esperado("Evaluación y actividades", 5, 0.126411, 0.056532717820745176),
-            Esperado("Trato y atención al estudiante", 5, 0.34677199999999997, 0.1550811529387114),
-            Esperado("Organización y cumplimiento", 6, 0.23394500000000001, 0.09550764631256844),
-            Esperado("Explicación y claridad", 6, 0.143126, 0.058430944820930864),
-            Esperado("Explicación y claridad", 5, 0.238932, 0.10685363879999595),
-            Esperado("Trato y atención al estudiante", 5, 0.36173599999999995, 0.16177325718177277),
+            Esperado("Explicación y claridad", 7, 2.5093019786990567, 0.948427),
+            Esperado("Evaluación y actividades", 6, 1.6272216666666663, 0.6643104636224245),
+            Esperado("Trato y atención al estudiante", 5, 2.0685555, 0.9250861426462132),
+            Esperado("Organización y cumplimiento", 6, 2.3524901673388827, 0.960400089149146),
+            Esperado("Dominio de la materia", 6, 2.906397, 1.1865316066593001),
+            Esperado("Evaluación y actividades", 5, 0.808289, 0.3614778298930655),
+            Esperado("Explicación y claridad", 5, 1.805625786258271, 0.8075003999999999),
         )
         for ((texto, e) in reseñas.zip(esperados)) {
             val (k, p) = resumidor.puntuarComentario(texto)
@@ -157,9 +157,9 @@ class ResumidorMSVTest {
             assertEquals(c.detalle.map { it.texto }, c.comentarios)
             assertEquals(c.comentarios.first(), c.masRepresentativo.texto)
         }
-        val trato = resumidor.analizar(reseñas).first { it.categoria == "Trato y atención al estudiante" }
-        // 0.078 > 0.052 > 0.0003 (ver valores de Python arriba)
-        assertEquals("¡Explica clarísimo! Resuelve todas las dudas 😅", trato.masRepresentativo.texto)
+        val trato = resumidor.analizar(reseñas).first { it.categoria == "Explicación y claridad" }
+        // 0.948 > 0.808 (ver valores de Python arriba)
+        assertEquals("Explica muy bien, con ejemplos claros y paso a paso.", trato.masRepresentativo.texto)
     }
 
     @Test
@@ -168,6 +168,14 @@ class ResumidorMSVTest {
         val (_, p) = resumidor.puntuarComentario("el de la")
         assertEquals(0, p.numPalabras)
         assertEquals(Double.NEGATIVE_INFINITY, p.representatividad, 0.0)
+    }
+
+    @Test
+    fun groseriasNoEntranAlResumen() {
+        val conGroseria = reseñas + "El profe es un pinche baboso, no sirve"
+        assertEquals(resumidor.analizar(reseñas), resumidor.analizar(conGroseria))
+        assertTrue(resumidor.resumirTexto(conGroseria).contains("de 7 reseñas"))
+        assertTrue(resumidor.analizar(conGroseria).none { it.categoria == CATEGORIA_GROSERA })
     }
 
     @Test
