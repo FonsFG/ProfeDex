@@ -20,7 +20,7 @@ class ModeloMSV(
     val palabrasVacias: Set<String>,
     val pesos: Map<String, DoubleArray>,
     /** "l2" (el JSON trae "12" por un typo): el vector del comentario se divide entre su longitud. */
-    val normaL2: Boolean = false,
+    val normaL2: Boolean = true,
     /** Una categoría se asigna si su puntaje es > umbral. */
     val umbral: Double = 0.0
 ) {
@@ -60,7 +60,7 @@ class ModeloMSV(
             }
             val norma = raiz.optString("Norma", "").lowercase()
             return ModeloMSV(categorias, sesgos, rango, vacias, pesos,
-                normaL2 = norma == "l2" || norma == "12",
+                normaL2 = norma == "l2",
                 umbral = raiz.optDouble("Umbral", 0.0))
         }
     }
