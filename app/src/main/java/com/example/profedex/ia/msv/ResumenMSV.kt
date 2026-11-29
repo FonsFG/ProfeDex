@@ -266,7 +266,7 @@ class ResumidorMSV(
         if (categorias.isEmpty()) return "Aún no hay reseñas para resumir."
 
         // Reseñas reales (una reseña puede contar en varias categorías, así que no se suman).
-        val total = comentarios.count { it.isNotBlank() && !clasificador.clasificar(it).esGrosero }
+        val total = comentarios.count { it.isNotBlank() && clasificador.clasificar(it).esVisible }
         val principal = categorias.first()
 
         return buildString {

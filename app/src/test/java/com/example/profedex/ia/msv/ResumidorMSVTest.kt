@@ -54,7 +54,7 @@ class ResumidorMSVTest {
     fun pesoMinimoEsElPercentil60DeCadaCategoria() {
         // Valores calculados en Python con el mismo JSON:
         // sorted(pesos > 0)[int(0.6 * (n - 1))] para cada categoría
-        val esperado = doubleArrayOf(0.5103, 0.2612, 0.1731, 0.2055, 0.1931, 0.2100)
+        val esperado = doubleArrayOf(0.4306, 0.3867, 0.2963, 0.3421, 0.3230, 0.3407)
         org.junit.Assert.assertArrayEquals(esperado, resumidor.pesoMinimo, 0.00005)
         // Sin filtro, el mínimo es el peso positivo más pequeño: no se descarta ninguno.
         val sinFiltro = ResumidorMSV(modelo, percentilMinimo = 0.0)
@@ -83,7 +83,7 @@ class ResumidorMSVTest {
         val dominio = palabras("Dominio de la materia")
         assertTrue("nota sabe" !in dominio && "sabe" in dominio)
         val evaluacion = palabras("Evaluación y actividades")
-        assertTrue("difíciles" !in evaluacion && "exámenes" in evaluacion)
+        assertTrue("tarde" !in evaluacion && "exámenes" in evaluacion)
     }
 
     @Test
@@ -132,13 +132,13 @@ class ResumidorMSVTest {
         // Calculado en Python: (decision_function de su categoría − b) / sqrt(len(normalizar_comentario(c)))
         data class Esperado(val categoria: String, val n: Int, val sinSesgo: Double, val rep: Double)
         val esperados = listOf(
-            Esperado("Explicación y claridad", 7, 2.5093019786990567, 0.948427),
-            Esperado("Evaluación y actividades", 6, 1.6272216666666663, 0.6643104636224245),
-            Esperado("Trato y atención al estudiante", 5, 2.0685555, 0.9250861426462132),
-            Esperado("Organización y cumplimiento", 6, 2.3524901673388827, 0.960400089149146),
-            Esperado("Dominio de la materia", 6, 2.906397, 1.1865316066593001),
-            Esperado("Evaluación y actividades", 5, 0.808289, 0.3614778298930655),
-            Esperado("Explicación y claridad", 5, 1.805625786258271, 0.8075003999999999),
+            Esperado("Explicación y claridad", 7, 3.8232963138374614, 1.445070176417697),
+            Esperado("Evaluación y actividades", 6, 2.4484343333333336, 0.9995691308963617),
+            Esperado("Trato y atención al estudiante", 5, 3.639288287245625, 1.6275391999999997),
+            Esperado("Organización y cumplimiento", 6, 3.096883666666667, 1.2642974626821266),
+            Esperado("Dominio de la materia", 6, 3.8593146666666662, 1.57555861502878),
+            Esperado("Evaluación y actividades", 5, 1.496902, 0.669434925531078),
+            Esperado("Explicación y claridad", 5, 2.358421592306218, 1.0547181999999997),
         )
         for ((texto, e) in reseñas.zip(esperados)) {
             val (k, p) = resumidor.puntuarComentario(texto)

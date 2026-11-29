@@ -86,10 +86,25 @@ data class ResultadoMSV(
 ) {
     /** El comentario tiene groserías: se guarda en Firestore pero no se muestra ni se cuenta. */
     val esGrosero: Boolean get() = CATEGORIA_GROSERA in categorias
+
+    /** Se puede mostrar y contar: tiene contenido y no tiene groserías. */
+    val esVisible: Boolean get() = categorias.isNotEmpty() && !esGrosero
 }
 
 /** Nombre de la categoría de groserías tal como viene en el JSON. */
 const val CATEGORIA_GROSERA = "Comentarios groseros"
+
+/**
+ * Insultos claros para la regla de respaldo, YA NORMALIZADOS (minúsculas, sin acentos), que es
+ * como quedan tras NormalizadorMSV. No incluye palabras ambiguas (wey, madre, naco...) para no
+ * censurar reseñas normales ("a toda madre"). Para agregar una, escríbela sin acentos.
+ */
+val GROSERIAS_FUERTES = setOf(
+    "pinche", "pinches", "cabron", "cabrones", "cabrona", "pendejo", "pendeja", "pendejos", "pendejas",
+    "pendejada", "pndj", "pndjo", "p3nd3jo", "mierda", "verga", "vrg", "puto", "puta", "putos", "putas",
+    "ptm", "chtm", "alv", "hdp", "chingada", "chingado", "chingar", "culero", "culera", "baboso", "babosa",
+    "imbecil", "idiota", "idiotas", "estupido", "estupida", "mamada", "mamadas", "joto", "parasito"
+)
 
 /**
  * Hace en Kotlin lo mismo que `mejor_modelo.predict(...)` y
@@ -151,7 +166,16 @@ class ClasificadorMSV(private val modelo: ModeloMSV) {
                 categoria = cats[mejor],
                 // Si ninguna pasa el umbral, la mejor que NO sea la de groserías (para no marcar por descarte).
                 categorias = cats.indices.filter { puntos[it] > modelo.umbral }.map { cats[it] }
-                    .ifEmpty { listOf(cats[cats.indices.filter { cats[it] != CATEGORIA_GROSERA }.maxBy { puntos[it] }]) },
+                    .ifEmpty { listOf(cats[cats.indices.filter { cats[it] != CATEGORIA_GROSERA }.maxBy { puntos[it] }]) }
+                    // Regla de respaldo: con norma L2 una grosería dentro de una reseña larga se "diluye"
+                    // y el MSV no la marca. Si trae un insulto claro de la lista, se marca de todos modos.
+                    .let { c ->
+                        if (CATEGORIA_GROSERA in cats && CATEGORIA_GROSERA !in c && tokens.any { it in GROSERIAS_FUERTES })
+                            c + CATEGORIA_GROSERA else c
+                    }
+                    // Sin contenido ("hola", "ola", "asdf", puros signos): ninguna palabra está en el modelo
+                    // -> sin categoría (no se muestra). Si la regla lo marcó grosero, se queda censurado.
+                    .let { c -> if (CATEGORIA_GROSERA !in c && ngramas(tokens).none { it in modelo.pesos }) emptyList() else c },
                 puntajes = cats.indices.associate { cats[it] to puntos[it] },
                 tokens = tokens,
                 encaja = puntos[mejor] >= 0

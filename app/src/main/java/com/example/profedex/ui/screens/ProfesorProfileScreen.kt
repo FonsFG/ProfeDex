@@ -69,7 +69,8 @@ fun ProfesorProfileScreen(
         CATEGORIA_GROSERA !in categoriasComentario[i]
     }
     // "Todas": también las groseras (censuradas, con su puntuación). Un filtro: solo limpias.
-    val visibles = if (categoriaFiltro == null) { if (listo) comentarios.indices.toList() else emptyList() }
+    // Los vacíos ("hola", puros signos) no tienen categorías: no se muestran en ningún lado.
+    val visibles = if (categoriaFiltro == null) { if (listo) comentarios.indices.filter { categoriasComentario[it].isNotEmpty() } else emptyList() }
     else limpios.filter { i ->
         categoriaFiltro in categoriasComentario[i]
     }
@@ -293,7 +294,7 @@ fun ProfesorProfileScreen(
                                 .horizontalScroll(rememberScrollState())
                                 .padding(bottom = 12.dp)
                         ) {
-                            (listOf<Pair<String?, Int>>(null to (if (listo) comentarios.size else 0)) + conteo).forEach { (cat, n) ->
+                            (listOf<Pair<String?, Int>>(null to (if (listo) comentarios.indices.count { categoriasComentario[it].isNotEmpty() } else 0)) + conteo).forEach { (cat, n) ->
                                 val activa = categoriaFiltro == cat
                                 AssistChip(
                                     onClick = { categoriaFiltro = if (activa) null else cat },

@@ -51,7 +51,7 @@ fun <T> rankingPorCategoria(
     for (elemento in elementos) {
         // Sin blancos ni groserías (esos se guardan pero no se cuentan).
         val clasificados = comentariosDe(elemento).filter { it.isNotBlank() }
-            .map { clasificador.clasificar(it) }.filter { !it.esGrosero }
+            .map { clasificador.clasificar(it) }.filter { it.esVisible }   // sin groserías ni vacíos
         if (clasificados.isEmpty()) continue
 
         // 1. Clasificar cada comentario del profesor y contar cuántos van a cada categoría.
