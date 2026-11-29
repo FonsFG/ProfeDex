@@ -68,8 +68,10 @@ fun ProfesorProfileScreen(
     val limpios = if (!listo) emptyList() else comentarios.indices.filter { i ->
         CATEGORIA_GROSERA !in categoriasComentario[i]
     }
-    val visibles = limpios.filter { i ->
-        categoriaFiltro == null || categoriaFiltro in categoriasComentario[i]
+    // "Todas": también las groseras (censuradas, con su puntuación). Un filtro: solo limpias.
+    val visibles = if (categoriaFiltro == null) { if (listo) comentarios.indices.toList() else emptyList() }
+    else limpios.filter { i ->
+        categoriaFiltro in categoriasComentario[i]
     }
 
     val typography = MaterialTheme.typography
@@ -291,7 +293,7 @@ fun ProfesorProfileScreen(
                                 .horizontalScroll(rememberScrollState())
                                 .padding(bottom = 12.dp)
                         ) {
-                            (listOf<Pair<String?, Int>>(null to limpios.size) + conteo).forEach { (cat, n) ->
+                            (listOf<Pair<String?, Int>>(null to (if (listo) comentarios.size else 0)) + conteo).forEach { (cat, n) ->
                                 val activa = categoriaFiltro == cat
                                 AssistChip(
                                     onClick = { categoriaFiltro = if (activa) null else cat },
@@ -398,7 +400,8 @@ fun ProfesorProfileScreen(
                 items(visibles) { index ->
                     ReviewCard(
                         estrellas = ratings.getOrNull(index) ?: 0,
-                        comentario = comentarios[index]
+                        comentario = comentarios[index],
+                        censurado = CATEGORIA_GROSERA in categoriasComentario[index]
                     )
                 }
             }

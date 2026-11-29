@@ -21,7 +21,8 @@ private val EstrellaDorada = Color(0xFFFFB800)
 @Composable
 fun ReviewCard(
     estrellas: Int,
-    comentario: String
+    comentario: String,
+    censurado: Boolean = false   // true = reseña con groserías: se muestra la leyenda, no el texto
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -66,9 +67,12 @@ fun ReviewCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = comentario,
-                style = typography.bodyLarge.copy(fontSize = 13.sp),
-                color = colorScheme.onSurface
+                text = if (censurado) "Censurado por contenido delicado/inapropiado" else comentario,
+                style = typography.bodyLarge.copy(
+                    fontSize = 13.sp,
+                    fontStyle = if (censurado) androidx.compose.ui.text.font.FontStyle.Italic else null
+                ),
+                color = if (censurado) colorScheme.outline else colorScheme.onSurface
             )
         }
     }
