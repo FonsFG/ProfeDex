@@ -6,7 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +51,18 @@ fun ProfesorProfileScreen(
 
     DisposableEffect(professor.idDoc) {
         onDispose { msvViewModel.limpiarResumen() }
+    }
+
+    // ── FILTRO POR CATEGORÍA (MSV) ──
+    // categoriasComentario[i] = categorías del comentario i (multietiqueta). Se recalcula si cambian.
+    val categoriasComentario by produceState(emptyList<List<String>>(), comentarios) {
+        value = msvViewModel.categoriasDe(comentarios)
+    }
+    // null = "Todas". Se reinicia al cambiar de profesor.
+    var categoriaFiltro by remember(professor.idDoc) { mutableStateOf<String?>(null) }
+    // Índices originales de las reseñas visibles (para conservar las estrellas de cada una).
+    val visibles = comentarios.indices.filter { i ->
+        categoriaFiltro == null || categoriaFiltro in categoriasComentario.getOrNull(i).orEmpty()
     }
 
     val typography = MaterialTheme.typography
@@ -261,6 +274,35 @@ fun ProfesorProfileScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
+                    // Chips: "Todas" + cada categoría con al menos una reseña, de más a menos.
+                    val conteo = categoriasComentario.flatten().groupingBy { it }.eachCount()
+                        .toList().sortedByDescending { it.second }
+                    if (conteo.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(bottom = 12.dp)
+                        ) {
+                            (listOf<Pair<String?, Int>>(null to comentarios.size) + conteo).forEach { (cat, n) ->
+                                val activa = categoriaFiltro == cat
+                                AssistChip(
+                                    onClick = { categoriaFiltro = if (activa) null else cat },
+                                    label = { Text("${cat ?: "Todas"} ($n)", style = typography.bodyLarge.copy(fontSize = 11.sp)) },
+                                    leadingIcon = if (activa) {
+                                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else null,
+                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                    colors = AssistChipDefaults.assistChipColors(
+                                        containerColor = if (activa) colorScheme.onError else colorScheme.primary.copy(alpha = 0.1f),
+                                        labelColor = if (activa) colorScheme.primary else colorScheme.outline,
+                                        leadingIconContentColor = colorScheme.primary
+                                    )
+                                )
+                            }
+                        }
+                    }
+
                     if (comentarios.isNotEmpty()) {
                         OutlinedButton(
                             onClick = { msvViewModel.resumirReseñas(comentarios) },
@@ -346,10 +388,10 @@ fun ProfesorProfileScreen(
                     }
                 }
             } else {
-                itemsIndexed(comentarios) { index, comentario ->
+                items(visibles) { index ->
                     ReviewCard(
                         estrellas = ratings.getOrNull(index) ?: 0,
-                        comentario = comentario
+                        comentario = comentarios[index]
                     )
                 }
             }

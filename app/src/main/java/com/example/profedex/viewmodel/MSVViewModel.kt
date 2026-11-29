@@ -51,6 +51,16 @@ class MSVViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun clasificar(comentario: String): ResultadoMSV =
         clasificador.await().clasificar(comentario)
 
+    /**
+     * Para el filtro del perfil: las categorías (multietiqueta) de cada comentario,
+     * en el MISMO orden que la lista recibida. Un comentario en blanco no tiene categorías.
+     */
+    suspend fun categoriasDe(comentarios: List<String>): List<List<String>> =
+        withContext(Dispatchers.Default) {
+            val c = clasificador.await()
+            comentarios.map { if (it.isBlank()) emptyList() else c.clasificar(it).categorias }
+        }
+
     /** El análisis completo por categoría (vectores, producto punto, palabras clave). */
     suspend fun analizar(comentarios: List<String>): List<ResumenCategoria> =
         withContext(Dispatchers.Default) { resumidor.await().analizar(comentarios) }
