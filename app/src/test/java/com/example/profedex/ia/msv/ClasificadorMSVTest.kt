@@ -17,26 +17,28 @@ class ClasificadorMSVTest {
     )
     private val clasificador = ClasificadorMSV(modelo)
 
-    private fun caso(comentario: String, tokens: List<String>, puntajes: DoubleArray, categoria: String) {
+    private fun caso(comentario: String, tokens: List<String>, puntajes: DoubleArray, categoria: String,
+                     categorias: List<String> = listOf(categoria)) {
         val r = clasificador.clasificar(comentario)
         assertEquals("tokens de: $comentario", tokens, r.tokens)
         assertArrayEquals("puntajes de: $comentario", puntajes, modelo.categorias.map { r.puntajes.getValue(it) }.toDoubleArray(), 1e-9)
         assertEquals("categoría de: $comentario", categoria, r.categoria)
+        assertEquals("categorías (multietiqueta) de: $comentario", categorias, r.categorias)
     }
 
     @Test
     fun ejemploDelScriptPython() = caso(
         "El profesor explica los conceptos de manera clara y responde a todas las preguntas de los estudiantes.",
         listOf("profesor", "explica", "conceptos", "clara", "responde", "todas", "preguntas", "estudiantes"),
-        doubleArrayOf(-0.15457021756428863, -0.7698597106513737, -0.2415838692143566, -0.9219587364823605, 0.11554953409559993),
+        doubleArrayOf(-0.2224357800433865, -0.19642285346637817, -0.19564150672542915, -0.358438118450072, -0.09164670529932599),
         "Trato y atención al estudiante"
     )
 
     @Test
     fun mayusculasAcentosSignosYEmoji() = caso(
         "¡Sus EXÁMENES son muy difíciles! Pero califica justo 😅",
-        listOf("examenes", "muy", "dificiles", "califica", "justo"),
-        doubleArrayOf(-0.3664072175642886, 0.10064528934862632, -0.5494108692143567, -0.2719997364823606, -0.35430446590440007),
+        listOf("examenes", "dificiles", "califica", "justo"),  // "muy" ahora es stopword
+        doubleArrayOf(-0.21590478004338648, 0.008460146533621826, -0.24083950672542914, -0.05839511845007206, -0.19582570529932597),
         "Evaluación y actividades"
     )
 
@@ -44,31 +46,32 @@ class ClasificadorMSVTest {
     fun enieSeVuelveN() = caso(
         "Llega tarde y no entrega calificaciones a tiempo; año perdido.",
         listOf("llega", "tarde", "no", "entrega", "calificaciones", "tiempo", "ano", "perdido"),
-        doubleArrayOf(-0.4085212175642886, -0.28803071065137364, -0.5160708692143565, -0.2522177364823606, -0.3954444659044001),
-        "Organización y cumplimiento"
+        doubleArrayOf(-0.1990197800433865, 0.05985514653362181, -0.13445250672542913, 0.22158188154992794, -0.22645370529932596),
+        "Organización y cumplimiento",
+        listOf("Evaluación y actividades", "Organización y cumplimiento")  // dos categorías con score > 0
     )
 
     @Test
     fun espaciosUnicodeCortanPalabrasComoEnPython() = caso(
         "Es muy amable, siempre atiende dudas en asesorías.",
-        listOf("muy", "amable", "siempre", "atiende", "dudas", "asesorias"),
-        doubleArrayOf(-0.33519021756428863, -0.45120571065137366, -0.5042888692143566, -0.14780573648236062, -0.16177546590440006),
-        "Organización y cumplimiento"
+        listOf("amable", "siempre", "atiende", "dudas", "asesorias"),
+        doubleArrayOf(-0.2825327800433865, -0.045248853466378164, -0.3079365067254291, -0.05888611845007206, 0.182532294700674),
+        "Trato y atención al estudiante"
     )
 
     @Test
     fun dieresisNumerosYRomanos() = caso(
         "Domina el tema: pingüino, ñandú, cálculo III y álgebra 2",
         listOf("domina", "tema", "pinguino", "nandu", "calculo", "iii", "algebra", "2"),
-        doubleArrayOf(-0.3173702175642886, -0.28461071065137367, -0.2872668692143566, -0.30517273648236065, -0.3246784659044),
-        "Evaluación y actividades"
+        doubleArrayOf(-0.25245278004338645, -0.13843085346637818, -0.008711506725429141, -0.10260611845007206, -0.25169070529932597),
+        "Explicación y claridad"
     )
 
     @Test
     fun comentarioVacioSoloUsaSesgos() = caso(
         "",
         emptyList(),
-        doubleArrayOf(-0.2525592175642886, -0.33421871065137365, -0.3330738692143566, -0.20289673648236062, -0.25897846590440005),
+        doubleArrayOf(-0.16474278004338647, -0.10002685346637817, -0.20001450672542914, -0.012363118450072055, -0.16423970529932597),
         "Organización y cumplimiento"
     )
 

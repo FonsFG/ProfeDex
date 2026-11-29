@@ -53,8 +53,10 @@ fun <T> rankingPorCategoria(
         if (comentarios.isEmpty()) continue
 
         // 1. Clasificar cada comentario del profesor y contar cuántos van a cada categoría.
+        //    Multietiqueta: un comentario cuenta en CADA una de sus categorías.
         val porCategoria = comentarios
-            .groupingBy { clasificador.clasificar(it).categoria }
+            .flatMap { clasificador.clasificar(it).categorias }
+            .groupingBy { it }
             .eachCount()
 
         // 2. Anotar al profesor en cada categoría donde tenga al menos un comentario.

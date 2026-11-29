@@ -38,17 +38,23 @@ class ResumidorMSVTest {
     fun cadaComentarioQuedaEnLaCategoriaQueDiceElMSV() {
         for (c in resumidor.analizar(reseñas)) {
             for (texto in c.comentarios) {
-                assertEquals(texto, clasificador.clasificar(texto).categoria, c.categoria)
+                assertTrue(texto, c.categoria in clasificador.clasificar(texto).categorias)
             }
         }
-        assertEquals(reseñas.size, resumidor.analizar(reseñas).sumOf { it.comentarios.size })
+        // Multietiqueta: cada reseña aparece una vez por cada una de sus categorías.
+        assertEquals(reseñas.sumOf { clasificador.clasificar(it).categorias.size },
+            resumidor.analizar(reseñas).sumOf { it.comentarios.size })
+        val llegaTarde = "Llega tarde y no entrega calificaciones a tiempo."
+        assertEquals(listOf("Evaluación y actividades", "Organización y cumplimiento"),
+            resumidor.analizar(reseñas).filter { llegaTarde in it.comentarios }.map { it.categoria }.sorted())
+        assertTrue(resumidor.resumirTexto(reseñas).contains("de 7 reseñas"))  // el total no se duplica
     }
 
     @Test
     fun pesoMinimoEsElPercentil60DeCadaCategoria() {
         // Valores calculados en Python con el mismo JSON:
         // sorted(pesos > 0)[int(0.6 * (n - 1))] para cada categoría
-        val esperado = doubleArrayOf(0.0607, 0.0779, 0.0734, 0.0620, 0.0670)
+        val esperado = doubleArrayOf(0.0389, 0.0320, 0.0378, 0.0354, 0.0353)
         org.junit.Assert.assertArrayEquals(esperado, resumidor.pesoMinimo, 0.00005)
         // Sin filtro, el mínimo es el peso positivo más pequeño: no se descarta ninguno.
         val sinFiltro = ResumidorMSV(modelo, percentilMinimo = 0.0)
@@ -70,13 +76,14 @@ class ResumidorMSVTest {
             // Lo que se quitó es exactamente lo que estaba por debajo del mínimo.
             assertEquals(a.palabras.filter { it.peso >= resumidor.pesoMinimo[k] }, b.palabras)
         }
-        val todas = conFiltro.flatMap { c -> c.palabras.map { it.texto } }
-        for (debil in listOf("muy", "clase", "entrega", "nota", "deja")) {
-            assertTrue("«$debil» debió filtrarse", debil !in todas)
-        }
-        for (fuerte in listOf("exámenes", "dudas", "asesorías", "claros", "tiempo")) {
-            assertTrue("«$fuerte» debió quedarse", fuerte in todas)
-        }
+        // Calculado en Python: palabras por debajo / encima del percentil 60 de cada categoría.
+        fun palabras(cat: String) = conFiltro.first { it.categoria == cat }.palabras.map { it.texto }
+        val trato = palabras("Trato y atención al estudiante")
+        assertTrue("explica" !in trato && "dudas" in trato && "asesorías" in trato)
+        val organizacion = palabras("Organización y cumplimiento")
+        assertTrue("entrega" !in organizacion && "tiempo" in organizacion)
+        val evaluacion = palabras("Evaluación y actividades")
+        assertTrue("llega" !in evaluacion && "exámenes" in evaluacion)
     }
 
     @Test
@@ -89,7 +96,8 @@ class ResumidorMSVTest {
             // sumar su peso del JSON si es positivo.
             var esperado = 0.0
             for (texto in c.comentarios) {
-                for (p in NormalizadorMSV.normalizar(texto, modelo.palabrasVacias).distinct()) {
+                // ngramas: el modelo nuevo también usa pares de palabras.
+                for (p in clasificador.ngramas(NormalizadorMSV.normalizar(texto, modelo.palabrasVacias)).distinct()) {
                     val w = modelo.pesos[p]?.get(k) ?: 0.0
                     if (w > 0) esperado += w
                 }
@@ -124,13 +132,13 @@ class ResumidorMSVTest {
         // Calculado en Python: (decision_function de su categoría − b) / sqrt(len(normalizar_comentario(c)))
         data class Esperado(val categoria: String, val n: Int, val sinSesgo: Double, val rep: Double)
         val esperados = listOf(
-            Esperado("Dominio de la materia", 7, 0.142289, 0.05378018690000993),
-            Esperado("Evaluación y actividades", 6, 0.413054, 0.16862858936926048),
-            Esperado("Trato y atención al estudiante", 5, 0.11717, 0.05240001698473007),
-            Esperado("Organización y cumplimiento", 6, -0.049321000000000004, -0.02013521393396819),
-            Esperado("Trato y atención al estudiante", 6, 0.0006659999999999999, 0.0002718933614489328),
-            Esperado("Evaluación y actividades", 5, 0.15842499999999995, 0.07084981386708081),
-            Esperado("Trato y atención al estudiante", 5, 0.174764, 0.07815683680395465),
+            Esperado("Organización y cumplimiento", 6, 0.15913300000000002, 0.06496577520638593),
+            Esperado("Evaluación y actividades", 5, 0.126411, 0.056532717820745176),
+            Esperado("Trato y atención al estudiante", 5, 0.34677199999999997, 0.1550811529387114),
+            Esperado("Organización y cumplimiento", 6, 0.23394500000000001, 0.09550764631256844),
+            Esperado("Explicación y claridad", 6, 0.143126, 0.058430944820930864),
+            Esperado("Explicación y claridad", 5, 0.238932, 0.10685363879999595),
+            Esperado("Trato y atención al estudiante", 5, 0.36173599999999995, 0.16177325718177277),
         )
         for ((texto, e) in reseñas.zip(esperados)) {
             val (k, p) = resumidor.puntuarComentario(texto)

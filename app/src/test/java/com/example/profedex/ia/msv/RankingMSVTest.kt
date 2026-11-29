@@ -12,12 +12,12 @@ class RankingMSVTest {
     )
     private val clasificador = ClasificadorMSV(modelo)
 
-    // Comentarios cuya categoría ya se comprobó contra Python en ResumidorMSVTest.
+    // Categorías comprobadas contra Python con el JSON multietiqueta.
     private val eval1 = "Sus exámenes son muy difíciles y deja demasiada tarea."
-    private val eval2 = "Los exámenes no se parecen a lo que ve en clase."
+    private val eval2 = "¡Sus EXÁMENES son muy difíciles! Pero califica justo"
     private val trato1 = "Siempre es amable y atiende dudas en asesorías."
     private val trato2 = "¡Explica clarísimo! Resuelve todas las dudas 😅"
-    private val orga = "Llega tarde y no entrega calificaciones a tiempo."
+    private val orga = "Llega tarde y no entrega calificaciones a tiempo."  // Evaluación Y Organización
 
     private data class Profe(val nombre: String, val comentarios: List<String>)
 
@@ -29,11 +29,12 @@ class RankingMSVTest {
 
     @Test
     fun comentariosDePruebaCaenDondeEsperamos() {
-        assertEquals("Evaluación y actividades", clasificador.clasificar(eval1).categoria)
-        assertEquals("Evaluación y actividades", clasificador.clasificar(eval2).categoria)
-        assertEquals("Trato y atención al estudiante", clasificador.clasificar(trato1).categoria)
-        assertEquals("Trato y atención al estudiante", clasificador.clasificar(trato2).categoria)
-        assertEquals("Organización y cumplimiento", clasificador.clasificar(orga).categoria)
+        assertEquals(listOf("Evaluación y actividades"), clasificador.clasificar(eval1).categorias)
+        assertEquals(listOf("Evaluación y actividades"), clasificador.clasificar(eval2).categorias)
+        assertEquals(listOf("Trato y atención al estudiante"), clasificador.clasificar(trato1).categorias)
+        assertEquals(listOf("Trato y atención al estudiante"), clasificador.clasificar(trato2).categorias)
+        assertEquals(listOf("Evaluación y actividades", "Organización y cumplimiento"),
+            clasificador.clasificar(orga).categorias)
     }
 
     @Test
@@ -61,10 +62,18 @@ class RankingMSVTest {
     @Test
     fun enEmpateGanaQuienTieneMayorProporcion() {
         val r = ranking(listOf(
-            Profe("Muchos", listOf(eval1, trato1, trato2, orga)),  // 1 de 4 en Evaluación
+            Profe("Muchos", listOf(eval1, trato1, trato2)),        // 1 de 3 en Evaluación
             Profe("Pocos", listOf(eval2)),                         // 1 de 1 en Evaluación
         ))
         assertEquals(listOf("Pocos" to 1, "Muchos" to 1), nombres(r, "Evaluación y actividades"))
+    }
+
+    @Test
+    fun multietiquetaCuentaElComentarioEnCadaCategoria() {
+        val r = ranking(listOf(Profe("Ana", listOf(orga, eval1))))
+        assertEquals(listOf("Ana" to 2), nombres(r, "Evaluación y actividades"))
+        assertEquals(listOf("Ana" to 1), nombres(r, "Organización y cumplimiento"))
+        assertEquals(2, r.first { it.categoria == "Evaluación y actividades" }.ranking.first().total)
     }
 
     @Test

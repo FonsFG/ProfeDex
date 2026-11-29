@@ -62,7 +62,9 @@ class ModeloMSV(
 /**
  * Resultado de clasificar un comentario.
  *
- * @param categoria  la categoría con mayor puntaje (lo que devuelve `predict`).
+ * @param categoria  la categoría con mayor puntaje.
+ * @param categorias MULTIETIQUETA: todas las categorías con puntaje > 0 (cada clasificador
+ *                   "categoría vs. resto" dijo que sí). Si ninguna pasa de 0, trae solo [categoria].
  * @param puntajes   puntaje de cada categoría (lo que devuelve `decision_function`).
  * @param tokens     las palabras que quedaron tras normalizar (útil para depurar).
  * @param encaja     false cuando TODOS los puntajes son negativos: el script de Python
@@ -70,6 +72,7 @@ class ModeloMSV(
  */
 data class ResultadoMSV(
     val categoria: String,
+    val categorias: List<String>,
     val puntajes: Map<String, Double>,
     val tokens: List<String>,
     val encaja: Boolean
@@ -120,6 +123,7 @@ class ClasificadorMSV(private val modelo: ModeloMSV) {
             val s = puntos[0]
             ResultadoMSV(
                 categoria = if (s > 0) cats[1] else cats[0],
+                categorias = listOf(if (s > 0) cats[1] else cats[0]),
                 puntajes = mapOf(cats[0] to -s, cats[1] to s),
                 tokens = tokens,
                 encaja = true
@@ -130,6 +134,7 @@ class ClasificadorMSV(private val modelo: ModeloMSV) {
             for (k in 1 until puntos.size) if (puntos[k] > puntos[mejor]) mejor = k
             ResultadoMSV(
                 categoria = cats[mejor],
+                categorias = cats.indices.filter { puntos[it] > 0 }.map { cats[it] }.ifEmpty { listOf(cats[mejor]) },
                 puntajes = cats.indices.associate { cats[it] to puntos[it] },
                 tokens = tokens,
                 encaja = puntos[mejor] >= 0

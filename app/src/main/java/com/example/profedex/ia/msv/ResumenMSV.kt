@@ -120,10 +120,15 @@ class ResumidorMSV(
     fun puntuarComentario(comentario: String): Pair<Int, ComentarioMSV> {
         val r = clasificador.clasificar(comentario)
         val k = modelo.categorias.indexOf(r.categoria)
-        val sinSesgo = r.puntajes.getValue(r.categoria) - sesgo(k)   // w·x + b − b = w·x
+        return k to puntuar(r, comentario, k)
+    }
+
+    /** Lo mismo, pero para la categoría k (en multietiqueta un comentario tiene varias). */
+    private fun puntuar(r: ResultadoMSV, comentario: String, k: Int): ComentarioMSV {
+        val sinSesgo = r.puntajes.getValue(modelo.categorias[k]) - sesgo(k)   // w·x + b − b = w·x
         val n = r.tokens.size
         val representatividad = if (n == 0) Double.NEGATIVE_INFINITY else sinSesgo / Math.sqrt(n.toDouble())
-        return k to ComentarioMSV(comentario, sinSesgo, n, representatividad)
+        return ComentarioMSV(comentario, sinSesgo, n, representatividad)
     }
 
     /**
@@ -183,9 +188,14 @@ class ResumidorMSV(
             val puntuado: ComentarioMSV
         )
 
-        val clasificados = comentarios.filter { it.isNotBlank() }.map { c ->
-            val (categoria, puntuado) = puntuarComentario(c)
-            Clasificado(c, categoria, NormalizadorMSV.normalizarConFormas(c, modelo.palabrasVacias), puntuado)
+        // Multietiqueta: el comentario entra en CADA una de sus categorías (score > 0).
+        val clasificados = comentarios.filter { it.isNotBlank() }.flatMap { c ->
+            val r = clasificador.clasificar(c)
+            val tokens = NormalizadorMSV.normalizarConFormas(c, modelo.palabrasVacias)
+            r.categorias.map { cat ->
+                val k = modelo.categorias.indexOf(cat)
+                Clasificado(c, k, tokens, puntuar(r, c, k))
+            }
         }
 
         return clasificados.groupBy { it.categoria }.map { (k, grupoSinOrden) ->
@@ -254,7 +264,8 @@ class ResumidorMSV(
         val categorias = analizar(comentarios, maxPalabras)
         if (categorias.isEmpty()) return "Aún no hay reseñas para resumir."
 
-        val total = categorias.sumOf { it.comentarios.size }
+        // Reseñas reales (una reseña puede contar en varias categorías, así que no se suman).
+        val total = comentarios.count { it.isNotBlank() }
         val principal = categorias.first()
 
         return buildString {
