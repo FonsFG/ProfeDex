@@ -7,6 +7,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.Lifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -42,6 +45,15 @@ data class ItemNavBar(
     val descripcion: String
 )
 
+/**
+ * popBackStack() a prueba de toques repetidos: solo regresa si la pantalla que lo pide sigue
+ * siendo la de arriba (RESUMED). Sin esto, picarle 3 veces a "atrás" (o que lleguen 3 avisos de
+ * "publicado") sacaba también Inicio y la app se quedaba en blanco.
+ */
+private fun NavHostController.volverDesde(entrada: NavBackStackEntry) {
+    if (entrada.lifecycle.currentState == Lifecycle.State.RESUMED) popBackStack()
+}
+
 @Composable
 fun InicioApp() {
     val navController = rememberNavController()
@@ -50,6 +62,13 @@ fun InicioApp() {
 
     val profesorViewModel: ProfesorViewModelFB = viewModel()
     val usuarioViewModel: UsuarioViewModel = viewModel()
+
+    // Profesor seleccionado EN VIVO: state es la copia del momento en que se tocó la tarjeta;
+    // aquí se busca su versión más reciente en la lista que manda Firestore. Así, al regresar
+    // de evaluar, el perfil ya muestra la reseña nueva.
+    val todosLosProfesores by profesorViewModel.dataProfeDex.collectAsState()
+    val profesorEnVivo = todosLosProfesores.firstOrNull { it.idDoc == profesorViewModel.state.idDoc }
+        ?: profesorViewModel.state
 
     val itemsNavBar = listOf(
         ItemNavBar(Rutas.INICIO,     R.drawable.home,     "Inicio"),
@@ -130,7 +149,7 @@ fun InicioApp() {
                 )
             }
 
-            composable(Rutas.REGISTRO) {
+            composable(Rutas.REGISTRO) { entrada ->
                 RegistroScreen(
                     viewModel = usuarioViewModel,
                     onRegistroExitoso = { username ->
@@ -139,7 +158,7 @@ fun InicioApp() {
                             popUpTo(Rutas.LOGIN) { inclusive = true }
                         }
                     },
-                    onVolverClick = { navController.popBackStack() }
+                    onVolverClick = { navController.volverDesde(entrada) }
                 )
             }
 
@@ -147,7 +166,7 @@ fun InicioApp() {
                 InicioScreen(
                     onProfesorClick = { profesor ->
                         profesorViewModel.seleccionarProfesor(profesor)
-                        navController.navigate(Rutas.PROFESOR)
+                        navController.navigate(Rutas.PROFESOR) { launchSingleTop = true }
                     },
                     onSearchClick = {
                         navController.navigate(Rutas.BUSCADOR)
@@ -173,38 +192,36 @@ fun InicioApp() {
             }
 
             // Mantiene la pantalla original para dar de alta nuevos profesores desde el NavBar
-            composable(Rutas.REGISTRAR) {
+            composable(Rutas.REGISTRAR) { entrada ->
                 EvaluationScreen(
-                    onBackClick = { navController.popBackStack() }
+                    onBackClick = { navController.volverDesde(entrada) }
                 )
             }
 
-            composable(Rutas.PROFESOR) {
-                val profesor = profesorViewModel.state
+            composable(Rutas.PROFESOR) { entrada ->
                 ProfesorProfileScreen(
-                    professor = profesor,
+                    professor = profesorEnVivo,
                     viewModel = profesorViewModel,
-                    onBackClick = { navController.popBackStack() },
-                    onEvaluarClick = { navController.navigate(Rutas.EVALUAR) } // ← Redirecciona a la nueva ruta
+                    onBackClick = { navController.volverDesde(entrada) },
+                    onEvaluarClick = { navController.navigate(Rutas.EVALUAR) { launchSingleTop = true } } // ← Redirecciona a la nueva ruta
                 )
             }
 
             // NUEVO DESTINO: Abre el formulario de calificación cargando el profesor guardado en el State
-            composable(Rutas.EVALUAR) {
-                val profesorActual = profesorViewModel.state
+            composable(Rutas.EVALUAR) { entrada ->
                 EvaluarProfesorScreen(
-                    professor = profesorActual,
+                    professor = profesorEnVivo,
                     viewModel = profesorViewModel,
-                    onBackClick = { navController.popBackStack() }
+                    onBackClick = { navController.volverDesde(entrada) }
                 )
             }
 
-            composable(Rutas.BUSCADOR) {
+            composable(Rutas.BUSCADOR) { entrada ->
                 BuscarProfesoresScreen(
-                    onVolverClick = { navController.popBackStack() },
+                    onVolverClick = { navController.volverDesde(entrada) },
                     onProfesorClick = { profesor ->
                         profesorViewModel.seleccionarProfesor(profesor)
-                        navController.navigate(Rutas.PROFESOR)
+                        navController.navigate(Rutas.PROFESOR) { launchSingleTop = true }
                     }
                 )
             }

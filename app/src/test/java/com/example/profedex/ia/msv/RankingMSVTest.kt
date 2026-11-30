@@ -5,6 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
+// pruebas del top de profes por categoria
 class RankingMSVTest {
 
     private val modelo = ModeloMSV.desdeJson(
@@ -12,12 +13,11 @@ class RankingMSVTest {
     )
     private val clasificador = ClasificadorMSV(modelo)
 
-    // Categorías comprobadas contra Python con el JSON multietiqueta.
     private val eval1 = "Sus exámenes son muy difíciles y deja demasiada tarea."
     private val eval2 = "¡Sus EXÁMENES son muy difíciles! Pero califica justo"
     private val trato1 = "Siempre es amable y atiende dudas en asesorías."
     private val trato2 = "Es muy amable, siempre atiende dudas en asesorías."
-    private val orga = "Llega tarde y no entrega calificaciones a tiempo."  // Evaluación Y Organización
+    private val orga = "Llega tarde y no entrega calificaciones a tiempo."
 
     private data class Profe(val nombre: String, val comentarios: List<String>)
 
@@ -43,10 +43,9 @@ class RankingMSVTest {
             Profe("Ana", listOf(eval1, eval2, trato1)),
             Profe("Beto", listOf(eval1)),
             Profe("Caro", emptyList()),
-            Profe("Dani", listOf(trato1, trato2, "   ")),   // el blanco no cuenta
+            Profe("Dani", listOf(trato1, trato2, "   ")),
         ))
 
-        // Siempre sale una entrada por categoría del modelo, en el orden del JSON.
         assertEquals(modelo.categorias, r.map { it.categoria })
 
         assertEquals(listOf("Ana" to 2, "Beto" to 1), nombres(r, "Evaluación y actividades"))
@@ -55,15 +54,15 @@ class RankingMSVTest {
 
         val evaluacion = r.first { it.categoria == "Evaluación y actividades" }
         assertEquals(3, evaluacion.totalComentarios)
-        assertEquals(3, evaluacion.ranking.first().total)   // Ana tiene 3 comentarios en total
+        assertEquals(3, evaluacion.ranking.first().total)
         assertEquals(2, r.first { it.categoria == "Trato y atención al estudiante" }.ranking.first().total)
     }
 
     @Test
     fun enEmpateGanaQuienTieneMayorProporcion() {
         val r = ranking(listOf(
-            Profe("Muchos", listOf(eval1, trato1, trato2)),        // 1 de 3 en Evaluación
-            Profe("Pocos", listOf(eval2)),                         // 1 de 1 en Evaluación
+            Profe("Muchos", listOf(eval1, trato1, trato2)),
+            Profe("Pocos", listOf(eval2)),
         ))
         assertEquals(listOf("Pocos" to 1, "Muchos" to 1), nombres(r, "Evaluación y actividades"))
     }
@@ -90,7 +89,7 @@ class RankingMSVTest {
         val profes = (1..15).map { Profe("P$it", listOf(eval1)) }
         val evaluacion = ranking(profes, max = 10).first { it.categoria == "Evaluación y actividades" }
         assertEquals(10, evaluacion.ranking.size)
-        assertEquals(15, evaluacion.totalComentarios)   // el total sí cuenta a todos
+        assertEquals(15, evaluacion.totalComentarios)
         assertEquals((1..10).map { "P$it" }, evaluacion.ranking.map { it.elemento.nombre })
     }
 }

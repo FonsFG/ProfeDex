@@ -51,8 +51,7 @@ fun InicioScreen(
     val todosLosProfesores by viewModel.todosLosProfesores.collectAsStateWithLifecycle()
     val rankingMSV by msvViewModel.rankingCategorias.collectAsStateWithLifecycle()
 
-    // Cada vez que Firestore manda una lista nueva de profesores, el MSV vuelve a
-    // clasificar sus comentarios. LaunchedEffect solo se repite si la lista cambia.
+    // cada que cambian los profes el modelo vuelve a clasificar
     LaunchedEffect(todosLosProfesores) {
         msvViewModel.calcularRanking(todosLosProfesores)
     }
@@ -162,9 +161,7 @@ fun InicioScreen(
                 )
             }
 
-            // ── CATEGORÍAS DEL MSV ───────────────────────────────────
-            // Una tarjeta por cada categoría que conoce el modelo (salen del JSON).
-            // Se desliza hacia los lados porque son 5 y no caben en la pantalla.
+            // tarjetas con las categorias del modelo
             if (rankingMSV.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(24.dp))
                 SectionHeader("¿QUÉ DICEN LOS ALUMNOS?", colorScheme.secondary)
@@ -231,7 +228,7 @@ fun InicioScreen(
                 }
                 null -> Unit
                 else -> {
-                    // Categoría del MSV: los profesores con más comentarios en ella.
+                    // top de profes de la categoria
                     val nombre = categoriaSeleccionada.orEmpty().removePrefix(CLAVE_MSV)
                     val categoria = rankingMSV.firstOrNull { it.categoria == nombre }
                     SectionHeader("LISTADO: ${nombre.uppercase()}", colorScheme.secondary)
@@ -278,7 +275,7 @@ fun InicioScreen(
 fun TarjetaCategoria(
     modifier: Modifier = Modifier,
     icono: Int? = null,                 // imagen de res/drawable (las tarjetas de siempre)
-    iconoVector: ImageVector? = null,   // ícono de Material (las tarjetas del MSV)
+    iconoVector: ImageVector? = null,   // icono para las tarjetas del modelo
     titulo: String,
     descripcion: String,
     valoracion: Double = 0.0,
@@ -418,18 +415,14 @@ fun ProfesorCardInicio(
     }
 }
 
-/** Prefijo para distinguir las categorías del MSV de "recomendados" y "pesados". */
+// prefijo para que no se confundan con recomendados y pesados
 private const val CLAVE_MSV = "msv:"
 
 private fun textoComentarios(n: Int) = if (n == 1) "1 comentario" else "$n comentarios"
 
 private data class InfoCategoriaMSV(val icono: ImageVector, val descripcion: String)
 
-/**
- * Ícono y descripción de cada categoría del MSV. Los nombres deben coincidir EXACTO
- * con "Categorias" de pesos_palabras.json. Si el modelo se reentrena con otra
- * categoría, sale con un ícono genérico en vez de fallar.
- */
+// icono y descripcion de cada categoria del modelo y si no la conoce pone uno generico
 private fun infoCategoriaMSV(categoria: String): InfoCategoriaMSV = when (categoria) {
     "Dominio de la materia" -> InfoCategoriaMSV(Icons.Filled.School, "Saben a fondo su tema.")
     "Evaluación y actividades" -> InfoCategoriaMSV(Icons.Filled.Quiz, "Exámenes, tareas y calificación.")

@@ -54,22 +54,18 @@ fun ProfesorProfileScreen(
         onDispose { msvViewModel.limpiarResumen() }
     }
 
-    // ── FILTRO POR CATEGORÍA (MSV) ──
-    // categoriasComentario[i] = categorías del comentario i (multietiqueta). Se recalcula si cambian.
+    // categorias de cada comentario segun el modelo
     val categoriasComentario by produceState(emptyList<List<String>>(), comentarios) {
         value = msvViewModel.categoriasDe(comentarios)
     }
-    // null = "Todas". Se reinicia al cambiar de profesor.
+    // filtro elegido y null es todas
     var categoriaFiltro by remember(professor.idDoc) { mutableStateOf<String?>(null) }
-    // Índices originales de las reseñas visibles (para conservar las estrellas de cada una).
-    // Groserías: no se muestran. Mientras el MSV no termina de clasificar no se muestra
-    // ninguna, para que un comentario grosero no aparezca ni un instante.
+    // no se muestra nada hasta que el modelo termine para que no se asome una groseria
     val listo = categoriasComentario.size == comentarios.size
     val limpios = if (!listo) emptyList() else comentarios.indices.filter { i ->
         CATEGORIA_GROSERA !in categoriasComentario[i]
     }
-    // "Todas": también las groseras (censuradas, con su puntuación). Un filtro: solo limpias.
-    // Los vacíos ("hola", puros signos) no tienen categorías: no se muestran en ningún lado.
+    // en todas salen las groseras censuradas y las vacias nunca salen
     val visibles = if (categoriaFiltro == null) { if (listo) comentarios.indices.filter { categoriasComentario[it].isNotEmpty() } else emptyList() }
     else limpios.filter { i ->
         categoriaFiltro in categoriasComentario[i]
@@ -284,7 +280,7 @@ fun ProfesorProfileScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Chips: "Todas" + cada categoría con al menos una reseña, de más a menos.
+                    // chips con las categorias que tienen comentarios
                     val conteo = limpios.flatMap { categoriasComentario[it] }.groupingBy { it }.eachCount()
                         .toList().sortedByDescending { it.second }
                     if (conteo.isNotEmpty()) {

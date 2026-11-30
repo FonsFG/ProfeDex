@@ -21,16 +21,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Clasificador MSV (SVM) local: funciona sin internet y sin Firebase.
- * Lee app/src/main/assets/pesos_palabras.json, que es el archivo que genera
- * MSV_Profedex.py. Si el modelo se reentrena, basta con reemplazar ese archivo.
- *
- * Reemplaza al resumen de reseñas que antes hacía Gemini en IAViewModel.
- */
+// el modelo corriendo en el cel sin internet
 class MSVViewModel(application: Application) : AndroidViewModel(application) {
 
-    // Se carga una sola vez, en segundo plano, para no trabar la pantalla.
+    // carga el json una sola vez en segundo plano
     private val modelo: Deferred<ModeloMSV> = viewModelScope.async(Dispatchers.IO) {
         val json = application.assets.open(ARCHIVO_PESOS)
             .bufferedReader(Charsets.UTF_8)
@@ -40,32 +34,29 @@ class MSVViewModel(application: Application) : AndroidViewModel(application) {
     private val clasificador = viewModelScope.async { ClasificadorMSV(modelo.await()) }
     private val resumidor = viewModelScope.async(Dispatchers.Default) { ResumidorMSV(modelo.await()) }
 
-    // ─── ESTADO: RESUMEN DE RESEÑAS (misma forma que tenía IAViewModel) ───
+    // estado del resumen
     private val _resumen = MutableStateFlow<String?>(null)
     val resumen: StateFlow<String?> = _resumen.asStateFlow()
 
     private val _resumenCargando = MutableStateFlow(false)
     val resumenCargando: StateFlow<Boolean> = _resumenCargando.asStateFlow()
 
-    /** Clasifica un comentario en una de las categorías del modelo. */
+    // clasifica un comentario
     suspend fun clasificar(comentario: String): ResultadoMSV =
         clasificador.await().clasificar(comentario)
 
-    /**
-     * Para el filtro del perfil: las categorías (multietiqueta) de cada comentario,
-     * en el MISMO orden que la lista recibida. Un comentario en blanco no tiene categorías.
-     */
+    // categorias de cada comentario para el filtro del perfil
     suspend fun categoriasDe(comentarios: List<String>): List<List<String>> =
         withContext(Dispatchers.Default) {
             val c = clasificador.await()
             comentarios.map { if (it.isBlank()) emptyList() else c.clasificar(it).categorias }
         }
 
-    /** El análisis completo por categoría (vectores, producto punto, palabras clave). */
+    // el analisis completo por categoria
     suspend fun analizar(comentarios: List<String>): List<ResumenCategoria> =
         withContext(Dispatchers.Default) { resumidor.await().analizar(comentarios) }
 
-    /** Genera el texto del resumen del profesor y lo publica en [resumen]. */
+    // genera el resumen y lo publica
     fun resumirReseñas(comentarios: List<String>) {
         viewModelScope.launch {
             _resumenCargando.value = true
@@ -85,25 +76,20 @@ class MSVViewModel(application: Application) : AndroidViewModel(application) {
         _resumen.value = null
     }
 
-    // ─── ESTADO: CATEGORÍAS DEL MSV EN LA PANTALLA DE INICIO ───────
+    // estado del top de profes por categoria para inicio
     private val _rankingCategorias = MutableStateFlow<List<CategoriaRanking<ProfesorFB>>>(emptyList())
-    /** Una entrada por categoría del MSV, con los profesores que más comentarios tienen en ella. */
     val rankingCategorias: StateFlow<List<CategoriaRanking<ProfesorFB>>> = _rankingCategorias.asStateFlow()
 
     private var trabajoRanking: Job? = null
 
-    /**
-     * Clasifica TODOS los comentarios de todos los profesores y actualiza [rankingCategorias].
-     * Se llama cada vez que Firestore manda una lista nueva; si llega otra antes de terminar,
-     * se cancela el cálculo anterior para no mostrar datos viejos.
-     */
+    // recalcula el top cada que firestore manda datos nuevos y cancela el calculo viejo
     fun calcularRanking(profesores: List<ProfesorFB>) {
         trabajoRanking?.cancel()
         trabajoRanking = viewModelScope.launch {
             val m = modelo.await()
             val c = clasificador.await()
             _rankingCategorias.value = withContext(Dispatchers.Default) {
-                // Sin la categoría de groserías: no se muestra como tarjeta en Inicio.
+                // sin la categoria de groserias
                 rankingPorCategoria(c, m.categorias - com.example.profedex.ia.msv.CATEGORIA_GROSERA, profesores) { it.listaComment }
             }
         }

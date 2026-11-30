@@ -5,6 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
+// pruebas del resumen
 class ResumidorMSVTest {
 
     private val modelo = ModeloMSV.desdeJson(
@@ -41,22 +42,18 @@ class ResumidorMSVTest {
                 assertTrue(texto, c.categoria in clasificador.clasificar(texto).categorias)
             }
         }
-        // Multietiqueta: cada reseña aparece una vez por cada una de sus categorías.
         assertEquals(reseñas.sumOf { clasificador.clasificar(it).categorias.size },
             resumidor.analizar(reseñas).sumOf { it.comentarios.size })
         val llegaTarde = "Llega tarde y no entrega calificaciones a tiempo."
         assertEquals(listOf("Evaluación y actividades", "Organización y cumplimiento"),
             resumidor.analizar(reseñas).filter { llegaTarde in it.comentarios }.map { it.categoria }.sorted())
-        assertTrue(resumidor.resumirTexto(reseñas).contains("de 7 reseñas"))  // el total no se duplica
+        assertTrue(resumidor.resumirTexto(reseñas).contains("de 7 reseñas"))
     }
 
     @Test
     fun pesoMinimoEsElPercentil60DeCadaCategoria() {
-        // Valores calculados en Python con el mismo JSON:
-        // sorted(pesos > 0)[int(0.6 * (n - 1))] para cada categoría
         val esperado = doubleArrayOf(0.4306, 0.3867, 0.2963, 0.3421, 0.3230, 0.3407)
         org.junit.Assert.assertArrayEquals(esperado, resumidor.pesoMinimo, 0.00005)
-        // Sin filtro, el mínimo es el peso positivo más pequeño: no se descarta ninguno.
         val sinFiltro = ResumidorMSV(modelo, percentilMinimo = 0.0)
         for (k in modelo.categorias.indices) {
             assertEquals(sinFiltro.vectoresPositivos[k].filter { it > 0 }.min(), sinFiltro.pesoMinimo[k], 0.0)
@@ -73,10 +70,8 @@ class ResumidorMSVTest {
             val k = modelo.categorias.indexOf(b.categoria)
             assertEquals(a.productoPunto, b.productoPunto, 0.0)
             assertTrue(b.palabras.all { it.peso >= resumidor.pesoMinimo[k] })
-            // Lo que se quitó es exactamente lo que estaba por debajo del mínimo.
             assertEquals(a.palabras.filter { it.peso >= resumidor.pesoMinimo[k] }, b.palabras)
         }
-        // Calculado en Python: palabras por debajo / encima del percentil 60 de cada categoría.
         fun palabras(cat: String) = conFiltro.first { it.categoria == cat }.palabras.map { it.texto }
         val trato = palabras("Trato y atención al estudiante")
         assertTrue("dudas" in trato && "asesorías" in trato)
@@ -88,24 +83,18 @@ class ResumidorMSVTest {
 
     @Test
     fun productoPuntoCoincideConLaSumaHechaAMano() {
-        // Sin filtro, para que la suma de aportes sea el producto punto completo.
         val resumidor = ResumidorMSV(modelo, percentilMinimo = 0.0)
         for (c in resumidor.analizar(reseñas, maxPalabras = Int.MAX_VALUE)) {
             val k = modelo.categorias.indexOf(c.categoria)
-            // Cálculo directo, sin vectores: por cada palabra distinta de cada comentario,
-            // sumar su peso del JSON si es positivo.
             var esperado = 0.0
             for (texto in c.comentarios) {
-                // ngramas: el modelo nuevo también usa pares de palabras.
                 for (p in clasificador.ngramas(NormalizadorMSV.normalizar(texto, modelo.palabrasVacias)).distinct()) {
                     val w = modelo.pesos[p]?.get(k) ?: 0.0
                     if (w > 0) esperado += w
                 }
             }
             assertEquals(esperado, c.productoPunto, 1e-9)
-            // Y el producto punto es exactamente la suma de los aportes de sus palabras.
             assertEquals(c.productoPunto, c.palabras.sumOf { it.aporte }, 1e-9)
-            // Las palabras salen de mayor a menor aporte y todas tienen peso positivo.
             assertEquals(c.palabras.sortedByDescending { it.aporte }, c.palabras)
             assertTrue(c.palabras.all { it.peso > 0 && it.apariciones > 0 })
         }
@@ -129,7 +118,6 @@ class ResumidorMSVTest {
 
     @Test
     fun representatividadCoincideConPython() {
-        // Calculado en Python: (decision_function de su categoría − b) / sqrt(len(normalizar_comentario(c)))
         data class Esperado(val categoria: String, val n: Int, val sinSesgo: Double, val rep: Double)
         val esperados = listOf(
             Esperado("Explicación y claridad", 7, 3.8232963138374614, 1.445070176417697),
@@ -158,13 +146,11 @@ class ResumidorMSVTest {
             assertEquals(c.comentarios.first(), c.masRepresentativo.texto)
         }
         val trato = resumidor.analizar(reseñas).first { it.categoria == "Explicación y claridad" }
-        // 0.948 > 0.808 (ver valores de Python arriba)
         assertEquals("Explica muy bien, con ejemplos claros y paso a paso.", trato.masRepresentativo.texto)
     }
 
     @Test
     fun comentarioSinPalabrasNoSeEligePrimero() {
-        // "el de la" son puras stopwords: 0 palabras tras normalizar.
         val (_, p) = resumidor.puntuarComentario("el de la")
         assertEquals(0, p.numPalabras)
         assertEquals(Double.NEGATIVE_INFINITY, p.representatividad, 0.0)
@@ -186,8 +172,6 @@ class ResumidorMSVTest {
 
     @Test
     fun imprimeEjemploDeResumen() {
-        // No revisa nada: solo deja ver cómo queda el texto, en app/build/ejemplo-resumen.txt
-        // (se escribe en archivo UTF-8 porque la consola de Windows corta el texto en los emojis).
         val texto = buildString {
             appendLine(resumidor.resumirTexto(reseñas))
             appendLine()

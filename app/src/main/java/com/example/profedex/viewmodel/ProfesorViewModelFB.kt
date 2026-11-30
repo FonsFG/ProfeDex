@@ -126,6 +126,44 @@ class ProfesorViewModelFB : ViewModel() {
         reviewListener?.remove()
     }
 
+    /**
+     * Agrega UNA evaluación (estrellas + dificultad + comentario) al profesor.
+     *
+     * Antes se armaba la lista nueva con la copia del profesor que tenía la pantalla y se
+     * guardaba con set(): si esa copia era vieja (otra reseña recién publicada, o dos alumnos
+     * evaluando a la vez), se borraban las reseñas de los demás. La transacción lee el documento
+     * ACTUAL en el servidor, le agrega la evaluación y guarda; si alguien más escribió en medio,
+     * Firestore la repite sola. Sin internet falla con error en vez de quedarse esperando.
+     */
+    fun agregarEvaluacion(
+        profesorId: String,
+        rating: Int,
+        dificultad: Int,
+        comentario: String,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val ref = db.collection("ProfeDexFB").document(profesorId)
+        db.runTransaction { tx ->
+            val actual = tx.get(ref).toObject(ProfesorFB::class.java)
+                ?: throw IllegalStateException("El profesor ya no existe")
+            val ratings = actual.listaRating + rating
+            val dificultades = actual.listaDifficulty + dificultad
+            tx.update(
+                ref, mapOf(
+                    "listaRating" to ratings,
+                    "listaDifficulty" to dificultades,
+                    "listaComment" to actual.listaComment + comentario,
+                    "averageRating" to ratings.average(),
+                    "difficulty" to dificultades.average()
+                )
+            )
+            null
+        }
+            .addOnSuccessListener { onSuccess() }
+            .addOnFailureListener { e -> onFailure(e) }
+    }
+
     fun actualizarProfesor(
         profesorId: String,
         profesorActualizado: ProfesorFB,

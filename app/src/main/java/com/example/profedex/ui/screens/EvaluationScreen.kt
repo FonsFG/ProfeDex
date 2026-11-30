@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -29,6 +30,7 @@ import coil.compose.AsyncImage
 import com.example.profedex.R
 import com.example.profedex.data.model.ProfesorFB
 /** import com.example.profedex.viewmodel.IAViewModel  (IA DE FIREBASE DESHABILITADA) */
+import com.example.profedex.viewmodel.MSVViewModel
 import com.example.profedex.viewmodel.ProfesorViewModelFB
 import kotlinx.coroutines.launch
 
@@ -38,12 +40,15 @@ fun EvaluarProfesorScreen(
     professor: ProfesorFB,
     onBackClick: () -> Unit = {},
     viewModel: ProfesorViewModelFB = viewModel(),
+    msvViewModel: MSVViewModel = viewModel(),
     /** iaViewModel: IAViewModel = viewModel()  (IA DE FIREBASE DESHABILITADA) */
 ) {
     var puntuacionRating by remember { mutableIntStateOf(5) }
     var dificultadRating by remember { mutableIntStateOf(3) }
     var nuevoComentario by remember { mutableStateOf("") }
-    var moderando by remember { mutableStateOf(false) }
+    // true desde que se toca PUBLICAR hasta que Firestore responde: el botón se desactiva
+    // para que picarle 5 veces no publique ni regrese 5 veces.
+    var guardando by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -160,11 +165,20 @@ fun EvaluarProfesorScreen(
                 )
                 OutlinedTextField(
                     value = nuevoComentario,
-                    onValueChange = { nuevoComentario = it },
+                    // Límite de largo: todos los comentarios van en UN documento de Firestore
+                    // (máx. 1 MiB); un pegado enorme impediría que alguien más evalúe a este profe.
+                    onValueChange = { nuevoComentario = it.take(MAX_CARACTERES_COMENTARIO) },
                     label = { Text("Cuéntale a la FI tu experiencia...") },
+                    supportingText = {
+                        Text(
+                            "${nuevoComentario.length} / $MAX_CARACTERES_COMENTARIO",
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.End
+                        )
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(140.dp),
+                        .height(160.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = colorScheme.error,
@@ -180,56 +194,45 @@ fun EvaluarProfesorScreen(
             // ── BOTÓN PUBLICAR EVALUACIÓN ─────────────────────────
             Button(
                 onClick = {
+                    if (guardando) return@Button
                     if (nuevoComentario.isBlank()) {
                         Toast.makeText(context, "Por favor deja un comentario", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
+                    guardando = true
                     scope.launch {
-                        /**
-                         * ─── MODERACIÓN CON IA DE FIREBASE DESHABILITADA ───
-                         * Gemini revisaba groserías y ataques antes de publicar; ahora se publica directo.
-                         *
-                        // Moderación con IA antes de publicar
-                        moderando = true
-                        val resultado = iaViewModel.moderarComentario(nuevoComentario, professor.name)
-                        moderando = false
-
-                        if (!resultado.aprobado) {
-                            Toast.makeText(
-                                context,
-                                "Comentario bloqueado: ${resultado.razon.ifBlank { "lenguaje no permitido" }}",
-                                Toast.LENGTH_LONG
-                            ).show()
+                        // el modelo revisa el comentario antes de guardar y si es grosero o vacio no se publica
+                        val revision = msvViewModel.clasificar(nuevoComentario)
+                        val problema = when {
+                            revision.esGrosero ->
+                                "Tu comentario tiene lenguaje ofensivo. Critica al profesor sin insultos."
+                            revision.categorias.isEmpty() ->
+                                "Tu comentario no dice nada sobre el profesor. Cuenta cómo explica, cómo califica o cómo trata a los alumnos."
+                            else -> null
+                        }
+                        if (problema != null) {
+                            guardando = false
+                            Toast.makeText(context, problema, Toast.LENGTH_LONG).show()
                             return@launch
                         }
-                        */
 
-                        val nuevaListaRating = professor.listaRating.toMutableList().apply { add(puntuacionRating) }
-                        val nuevaListaDifficulty = professor.listaDifficulty.toMutableList().apply { add(dificultadRating) }
-                        val nuevaListaComment = professor.listaComment.toMutableList().apply { add(nuevoComentario) }
-
-                        val profesorActualizado = professor.copy(
-                            averageRating = nuevaListaRating.average(),
-                            difficulty = nuevaListaDifficulty.average(),
-                            listaRating = nuevaListaRating,
-                            listaDifficulty = nuevaListaDifficulty,
-                            listaComment = nuevaListaComment
-                        )
-
-                        viewModel.actualizarProfesor(
+                        viewModel.agregarEvaluacion(
                             profesorId = professor.idDoc,
-                            profesorActualizado = profesorActualizado,
+                            rating = puntuacionRating,
+                            dificultad = dificultadRating,
+                            comentario = nuevoComentario.trim(),
                             onSuccess = {
                                 Toast.makeText(context, "¡Evaluación publicada! 🚀", Toast.LENGTH_LONG).show()
                                 onBackClick()
                             },
                             onFailure = { e ->
-                                Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                                guardando = false
+                                Toast.makeText(context, "No se pudo publicar: ${e.message}", Toast.LENGTH_LONG).show()
                             }
                         )
                     }
                 },
-                enabled = !moderando,
+                enabled = !guardando,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),
@@ -239,7 +242,7 @@ fun EvaluarProfesorScreen(
                     contentColor = colorScheme.primary
                 )
             ) {
-                if (moderando) {
+                if (guardando) {
                     CircularProgressIndicator(
                         color = colorScheme.primary,
                         strokeWidth = 2.dp,
@@ -255,6 +258,9 @@ fun EvaluarProfesorScreen(
         }
     }
 }
+
+/** Máximo de caracteres por comentario. */
+private const val MAX_CARACTERES_COMENTARIO = 500
 
 @Composable
 fun RatingBarProfesor(currentRating: Int, onRatingChanged: (Int) -> Unit) {

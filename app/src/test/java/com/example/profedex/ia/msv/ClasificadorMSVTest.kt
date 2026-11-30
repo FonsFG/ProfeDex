@@ -5,11 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 
-/**
- * Compara la versión Kotlin contra resultados calculados con el código de
- * MSV_Profedex.py (normalizar_comentario + los pesos del JSON).
- * Si alguna prueba falla, Kotlin y Python ya no normalizan/predicen igual.
- */
+// compara kotlin contra lo que da python
 class ClasificadorMSVTest {
 
     private val modelo = ModeloMSV.desdeJson(
@@ -38,7 +34,7 @@ class ClasificadorMSVTest {
     @Test
     fun mayusculasAcentosSignosYEmoji() = caso(
         "¡Sus EXÁMENES son muy difíciles! Pero califica justo 😅",
-        listOf("examenes", "muy", "dificiles", "califica", "justo"),  // "muy" volvió a no ser stopword
+        listOf("examenes", "muy", "dificiles", "califica", "justo"),
         doubleArrayOf(-1.3758358572600642, -1.0478875660409819, 2.120041248976811, -1.1117115924858874, -1.081104735783078, -1.2679887476659306),
         "Evaluación y actividades"
     )
@@ -49,7 +45,7 @@ class ClasificadorMSVTest {
         listOf("llega", "tarde", "no", "entrega", "calificaciones", "tiempo", "ano", "perdido"),
         doubleArrayOf(-0.3887185274320115, -1.2172945181418808, 0.6634383877454796, -1.630947891275716, 2.2457047842380624, -0.9810699705834522),
         "Organización y cumplimiento",
-        listOf("Evaluación y actividades", "Organización y cumplimiento")  // dos categorías con score > 0
+        listOf("Evaluación y actividades", "Organización y cumplimiento")
     )
 
     @Test
@@ -73,9 +69,8 @@ class ClasificadorMSVTest {
         "",
         emptyList(),
         doubleArrayOf(-0.303239, -0.658404, -0.600567, -0.741797, -0.692276, -0.61943),
-        // La más alta es la de groserías, pero sin pasar el umbral NO se marca como grosero.
         CATEGORIA_GROSERA,
-        emptyList()   // vacío: sin categoría, no se muestra
+        emptyList()
     )
 
     @Test
@@ -100,16 +95,14 @@ class ClasificadorMSVTest {
         val larga = "Las clases son organizadas, explica los temas paso a paso y deja ejemplos claros " +
             "para repasar en casa antes del examen final"
         assertEquals(false, clasificador.clasificar(larga).esGrosero)
-        assertEquals(true, clasificador.clasificar("$larga pero es un PINCHE").esGrosero)    // mayúsculas
-        assertEquals(true, clasificador.clasificar("$larga, qué pendejos").esGrosero)        // variante
-        assertEquals(true, clasificador.clasificar("$larga, es un imbécil").esGrosero)       // con acento
-        // La regla no agrega falsos positivos. (Ojo: "a toda madre" SÍ lo marca el MSV solo, por el peso de "madre".)
+        assertEquals(true, clasificador.clasificar("$larga pero es un PINCHE").esGrosero)
+        assertEquals(true, clasificador.clasificar("$larga, qué pendejos").esGrosero)
+        assertEquals(true, clasificador.clasificar("$larga, es un imbécil").esGrosero)
         assertEquals(false, clasificador.clasificar("Seguro aprendes mucho en esta clase").esGrosero)
     }
 
     @Test
     fun palabraRepetidaCuentaUnaVez() {
-        // binary=True en CountVectorizer
         val una = clasificador.clasificar("examenes dificiles")
         val repetida = clasificador.clasificar("examenes examenes examenes dificiles")
         assertEquals(una.puntajes, repetida.puntajes)
